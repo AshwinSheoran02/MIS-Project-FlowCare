@@ -1,5 +1,7 @@
 # FlowCare
 
+Live: https://flowcare-twin.vercel.app
+
 FlowCare is an AI patient-flow platform for hospitals: a live 3D digital twin that uses IoT data to find blocked beds, predict bottlenecks and clear them with an AI agent. It is the prototype for an MIS group project (Section F, Group 7) that proposes FlowCare as a new digital venture for Sanjeevani Health, an illustrative hospital chain in Delhi.
 
 ![Operations view](docs/screenshots/flowcare_operations_tps.png)
