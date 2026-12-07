@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowCare Command Centre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hospital command centre, calm and exact.
+   IDEA: the operations wall a bed manager watches all shift.
+   PICTURE: a live 3D digital twin of the hospital site, every bed and machine lit by status.
+   COLOUR and TYPE: neutral charcoal console, flat surfaces, status green/red/amber/grey only for state, teal brand accent; IBM Plex Sans.
+   LAYOUT: KPI strip, big twin with department strip under it, alerts and AI agent column on the right. */
+:root{color-scheme:dark;--bg:#111317;--p1:#171a1f;--p2:#1d2127;--p3:#23282f;--ln:#2a2f37;--ln2:#363c46;--tx:#e4e7eb;--mu:#8b929c;--g:#3fb950;--r:#e5534b;--o:#d4a72c;--gr:#8b949e;--ai:#2dd4bf;--bl:#7d9bbf}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-rows:58px auto auto minmax(0,1fr);height:100vh}
+#top{display:flex;align-items:center;gap:16px;padding:0 18px;background:#0b1526;border-bottom:1px solid var(--ln)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{flex:none}
+.brand b{font-size:17px;font-weight:800;letter-spacing:-.2px;display:block;line-height:1.1}
+.brand span{font-size:12px;color:var(--mu);white-space:nowrap}
+.live{display:flex;align-items:center;gap:7px;font-weight:700;font-size:12px;letter-spacing:.3px;color:#fca5a5;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);padding:4px 10px;border-radius:999px}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--r);animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.sp{flex:1}
+#clock{text-align:right;line-height:1.15}
+#clock b{font-size:22px;font-weight:700;letter-spacing:.5px;display:block}
+#clock span{font-size:12px;color:var(--mu)}
+#aiSw{display:flex;align-items:center;gap:10px;background:var(--p2);border:1px solid var(--ln);border-radius:999px;padding:6px 14px 6px 6px;cursor:pointer;font-weight:600;white-space:nowrap}
+#aiSw .tr{width:38px;height:22px;border-radius:999px;background:#334155;position:relative;transition:.2s}
+#aiSw .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+#aiSw[aria-checked=true] .tr{background:var(--ai)}
+#aiSw[aria-checked=true] .tr::after{left:19px}
+#aiSw:focus-visible,button:focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+</style>
+<div id="app">
+<header id="top">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="4" fill="#2dd4bf"/><path d="M12 7h6v5h5v6h-5v5h-6v-5H7v-6h5z" fill="#09111f"/></svg>
+    <div><b>FlowCare</b><span>Command centre · Sanjeevani Heart Hospital, New Delhi</span></div>
+  </div>
+  <div class="live" title="Live digital twin. Patient flow runs at demo pace: 1 second equals 1 minute."><i></i>LIVE</div>
+  <div class="sp"></div>
+  <div id="clock"><b id="clkT">--:--:--</b><span id="clkD"></span></div>
+  <button id="aiSw" role="switch" aria-checked="true"><span class="tr"></span><span>AI agent <b id="aiLbl">on</b></span></button>
+</header>
+<nav id="viewbar" aria-label="Choose a view">
+  <div id="vt" role="tablist">
+    <button data-view="eis" class="on"><b>Leadership</b><span>EIS · CEO, CFO, BOARD</span></button>
+    <button data-view="dss"><b>Unit managers</b><span>DSS · HEADS OF UNIT</span></button>
+    <button data-view="tps"><b>Operations</b><span>TPS · SHIFT SUPERVISOR</span></button>
+  </div>
+  <div id="vdesc"></div>
+  <div id="iotpill" role="button" tabindex="0" aria-label="Toggle IoT layer"><i></i><span id="iotTxt">Live IoT feed</span></div>
+</nav>
+
+<style>
+#viewbar{display:flex;align-items:center;gap:14px;padding:8px 18px;background:#0b1526;border-bottom:1px solid var(--ln)}
+#vt{display:flex;gap:4px;background:var(--p1);border:1px solid var(--ln);border-radius:11px;padding:3px;flex:none}
+#vt button{border:0;background:none;border-radius:8px;padding:5px 12px;cursor:pointer;text-align:left;line-height:1.15;white-space:nowrap}
+#vt button b{display:block;font-size:13px}
+#vt button span{font-size:10.5px;color:var(--mu);font-weight:600;letter-spacing:.3px}
+#vt button.on{background:#e8eef8;color:#09111f}#vt button.on span{color:#0f766e}
+#vdesc{font-size:12.5px;color:var(--mu);flex:1;min-width:0}
+#vdesc b{color:var(--tx)}
+#vdesc .s{color:#86efac;font-weight:600}#vdesc .h{color:#fca5a5;font-weight:600}
+.pay{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0 6px}.pay i{display:block;height:100%}
+.payk{display:flex;justify-content:space-between;font-size:12px;color:var(--mu)}.payk b{color:var(--tx)}
+#iotpill{display:flex;align-items:center;gap:8px;font-size:12px;color:#99f6e4;background:rgba(45,212,191,.08);border:1px solid rgba(45,212,191,.35);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap;flex:none}
+#iotpill i{width:8px;height:8px;border-radius:50%;background:var(--ai);animation:blink 1s infinite}
+#iotpill.off{opacity:.5}#iotpill.off i{animation:none;background:#64748b}
+#iotpill b{color:#ccfbf1}
+#kpis{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:12px 18px;border-bottom:1px solid var(--ln);background:var(--bg)}
+.k{background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+.k small{display:block;color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k strong{display:block;font-size:24px;font-weight:700;line-height:1.2;white-space:nowrap}
+.k em{font-style:normal;font-size:12px;color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k.bad strong{color:#f0776f}.k.ok strong{color:#57c26a}.k.warn strong{color:#ddb84a}.k.ai strong{color:var(--ai)}
+</style>
+<section id="kpis"></section>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+#left{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;border-right:1px solid var(--ln)}
+#stage{position:relative;overflow:hidden;background:#09111f}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#c:active{cursor:grabbing}
+#ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.rl{position:absolute;transform:translate(-50%,-100%);background:rgba(9,17,31,.84);border:1px solid rgba(148,163,184,.28);color:#e8eef8;font:500 10.5px 'IBM Plex Sans',Arial,sans-serif;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.rl b{margin-left:6px;font-weight:700}
+.chip{position:absolute;transform:translate(-50%,-100%);font:600 10.5px 'IBM Plex Sans',Arial,sans-serif;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.chip.crit{background:#ef4444;color:#fff;box-shadow:0 0 0 3px rgba(239,68,68,.35);animation:blink 1s infinite}
+.chip.oos{background:#475569;color:#f1f5f9}
+.chip.ai{background:#0b3b37;color:#ccfbf1;border:1px solid #2dd4bf;font-weight:600}
+.chip.ai i{font-style:normal;background:#2dd4bf;color:#042f2e;border-radius:3px;padding:0 4px;margin-right:5px;font-weight:800}
+.chip.iot{background:#042f2e;color:#99f6e4;border:1px solid #2dd4bf}
+.chip.hl{background:rgba(9,17,31,.88);color:#e8eef8;border:1px solid #334155}
+.chip.nm{background:#f8fafc;color:#0f172a;font-weight:700}
+#aistrip{position:absolute;left:14px;bottom:12px;max-width:calc(100% - 290px);display:flex;align-items:center;gap:10px;background:rgba(4,47,46,.92);border:1px solid #2dd4bf;border-radius:10px;padding:8px 12px;font-size:12.5px;color:#ccfbf1;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#aistrip b{white-space:nowrap;color:#fff}
+#aistrip span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#aistrip.off{background:rgba(30,41,59,.92);border-color:#475569;color:#cbd5e1}
+#aistrip.off .dot{background:#64748b;box-shadow:none;animation:none}
+.chip.bn{background:#ef4444;color:#fff;font-size:12px;padding:5px 10px;box-shadow:0 6px 18px rgba(239,68,68,.35)}
+#legend{position:absolute;left:14px;top:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 28px);pointer-events:none}
+#legend span{display:flex;align-items:center;gap:6px;background:rgba(9,17,31,.8);border:1px solid var(--ln);padding:3px 9px;border-radius:999px;font-size:12px;white-space:nowrap}
+#legend i{width:10px;height:10px;border-radius:3px}
+#toast{position:absolute;right:14px;top:12px;width:min(340px,calc(100% - 28px));background:#111c2f;border:1px solid var(--ln);border-left:4px solid var(--r);border-radius:10px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .35s;font-size:13px}
+#toast.show{transform:none}
+#toast b{display:block;font-size:13.5px;margin-bottom:2px}
+#views{position:absolute;right:14px;bottom:12px;display:flex;gap:6px}
+#views button{background:rgba(9,17,31,.85);border:1px solid var(--ln);border-radius:8px;padding:7px 11px;cursor:pointer;font-size:12.5px;font-weight:600}
+#views button:hover{border-color:#3b4f70}
+#tip{position:absolute;pointer-events:none;background:#0f1a2b;border:1px solid #2a3c5a;box-shadow:0 12px 30px rgba(0,0,0,.5);border-radius:10px;padding:10px 12px;font-size:12.5px;max-width:270px;display:none;z-index:5;line-height:1.5}
+#tip h4{margin:0 0 4px;font-size:13.5px}
+#tip .st{display:inline-block;font-weight:700;font-size:11.5px;padding:1px 7px;border-radius:5px;margin-bottom:4px}
+</style>
+<main id="main">
+<div id="left">
+<section id="stage">
+  <canvas id="c" aria-label="3D view of the hospital"></canvas>
+  <div id="ov"></div>
+  <div id="legend" data-ops="1">
+    <span><i style="background:#22c55e"></i>Available</span>
+    <span><i style="background:#ef4444"></i>In use</span>
+    <span><i style="background:#f59e0b"></i>Not available</span>
+    <span><i style="background:#94a3b8"></i>Out of service</span>
+    <span><i style="background:#f1f5f9"></i>Doctor</span>
+    <span><i style="background:#14b8a6"></i>Nurse</span>
+    <span><i style="background:#8b5cf6"></i>Technician</span>
+  </div>
+  <div id="toast" role="status"></div>
+  <div id="tip"></div>
+  <div id="aistrip"><span class="dot"></span><b>FlowCare AI agent</b><span id="aiNow"></span></div>
+  <div id="views"><button id="iotBtn">IoT layer: on</button><button id="vReset">Reset view</button><button id="vTop">Top view</button></div>
+</section>
+
+<style>
+#depts{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:12px 18px;background:var(--bg);border-top:1px solid var(--ln)}
+.d{background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:10px 12px}
+.d.hot{border-color:rgba(239,68,68,.7);box-shadow:inset 0 0 0 1px rgba(239,68,68,.35)}
+.d h4{margin:0;font-size:12.5px;font-weight:700;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
+.d h4 span{color:var(--mu);font-weight:600}
+.sb{display:flex;height:7px;border-radius:4px;overflow:hidden;background:#1e293b;margin:7px 0 6px}
+.sb i{display:block;height:100%}
+.d.sel{border-color:#2dd4bf}
+.d .big{font-size:22px;font-weight:700;margin:4px 0 2px}
+.sb.tgt{position:relative;overflow:visible}.sb.tgt u{position:absolute;left:85%;top:-3px;bottom:-3px;width:2px;background:#e8eef8}
+.d p{margin:0;font-size:11.5px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d p b{color:var(--tx);font-weight:600}
+.dots{display:flex;gap:4px;flex-wrap:wrap;margin:7px 0 5px}
+.dots i{font-style:normal;font-size:10.5px;padding:1px 6px;border-radius:4px;font-weight:600;white-space:nowrap}
+</style>
+<section id="depts"></section>
+</div>
+
+<style>
+#side{overflow:auto;padding:14px 16px 24px;background:#0b1424}
+.blk{margin-bottom:18px}
+.blk h2{font-size:14px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.blk h2 small{font-weight:500;color:var(--mu);font-size:12px;margin-left:auto}
+.blk h3{font-size:12px;color:var(--mu);font-weight:600;margin:12px 0 6px}
+.pill{font-size:11.5px;font-weight:700;background:#7f1d1d;color:#fecaca;border-radius:999px;padding:1px 8px}
+.al{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:10px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:9px 10px 9px 0;margin-bottom:7px;font-size:12.5px;overflow:hidden}
+.al .bar{border-radius:0 3px 3px 0}
+.al b{display:block;font-size:13px}
+.al p{margin:2px 0 0;color:#a9b0ba}
+.al time{color:var(--mu);font-size:11.5px;white-space:nowrap}
+.al.ack{opacity:.45}
+.ackb{background:none;border:1px solid var(--ln);border-radius:6px;font-size:11.5px;padding:2px 7px;cursor:pointer;margin-top:4px;color:var(--mu)}
+.empty{color:var(--mu);font-size:12.5px;padding:6px 0}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ai);box-shadow:0 0 0 4px rgba(45,212,191,.18);animation:blink 1.6s infinite}
+.dot.off{background:#64748b;box-shadow:none;animation:none}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.stats div{background:var(--p1);border:1px solid var(--ln);border-radius:9px;padding:7px 9px;font-size:11.5px;color:var(--mu)}
+.stats b{display:block;color:var(--tx);font-size:16px}
+.task{background:var(--p1);border:1px solid var(--ln);border-radius:9px;padding:8px 10px;margin-bottom:6px;font-size:12.5px}
+.task .tt{display:flex;justify-content:space-between;gap:8px}
+.task .tt span{color:var(--mu);white-space:nowrap}
+.prog{height:5px;background:#1e293b;border-radius:3px;margin-top:6px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ai);border-radius:3px}
+.task .bt{display:flex;gap:6px;margin-top:7px}
+.btn{border:1px solid #2b3d5c;background:var(--p2);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.btn:hover{border-color:#43597e}
+.btn.ok{background:#15803d;border-color:#15803d;color:#fff}
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--ln)}
+.act i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:5px;padding:2px 6px;height:fit-content;white-space:nowrap}
+.act time{display:block;color:var(--mu);font-size:11px}
+.fig{position:relative;height:170px;background:var(--p1);border:1px solid var(--ln);border-radius:10px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#chartKey{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--mu);margin:6px 0}
+#chartKey b{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+#insights{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:#c2c7ce}
+#insights li{margin:3px 0}
+details{background:var(--p1);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:12.5px;margin-top:10px}
+input[type=range]{width:130px;accent-color:var(--ai)}
+input[type=checkbox]{accent-color:var(--ai);width:16px;height:16px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.cmp div{background:var(--p2);border-radius:8px;padding:7px 9px;font-size:11.5px;color:var(--mu)}
+.cmp b{display:block;font-size:17px}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;color:var(--mu);font-weight:600;padding:5px 6px;border-bottom:1px solid var(--ln);white-space:nowrap}
+.tbl td{padding:6px;border-bottom:1px solid var(--ln);vertical-align:top}
+.tbl td:first-child{white-space:nowrap}
+.tg{font-style:normal;font-size:10.5px;font-weight:700;color:#fff;border-radius:5px;padding:2px 6px;white-space:nowrap;display:inline-block}
+.sd{display:inline-block;width:9px;height:9px;border-radius:50%}
+.card2{background:var(--p1);border:1px solid var(--ln);border-left:4px solid #22c55e;border-radius:10px;padding:10px 12px;font-size:12.5px}
+.card2.bad{border-left-color:#ef4444}.card2 b{font-size:14px}.card2 p{margin:4px 0 0;color:#a9b0ba}
+.rec{margin:0;padding-left:18px;font-size:12.5px;color:#c2c7ce}.rec li{margin:5px 0}
+#chartKey2{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--mu);margin:6px 0}
+#chartKey2 b{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.tk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-bottom:1px solid var(--ln);font-size:12.5px}
+.tk span{display:block;color:var(--mu);font-size:11.5px}
+.hr{display:grid;grid-template-columns:minmax(0,1fr) 70px 38px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--ln);font-size:12.5px}
+.hr span{display:block;color:var(--mu);font-size:11.5px}
+.hb{height:6px;background:#1e293b;border-radius:3px;overflow:hidden}.hb i{display:block;height:100%}
+.hr em{font-style:normal;font-weight:700;text-align:right}
+.ub{display:flex;gap:4px;margin-bottom:4px;flex-wrap:wrap}
+.ub button{border:1px solid var(--ln);background:var(--p1);border-radius:8px;padding:6px 11px;cursor:pointer;font-weight:600;font-size:12.5px}
+.ub button.on{background:#e8eef8;color:#09111f}
+.pr{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--ln);font-size:12.5px}
+.pr span{display:block;color:var(--mu);font-size:11.5px}
+.pr.empty2{color:var(--mu)}
+.bn2{width:24px;height:24px;border-radius:6px;background:var(--p2);display:grid!important;place-items:center;font-weight:700;color:var(--tx)!important;font-size:11.5px!important}
+.vt2{text-align:right;font-size:11.5px;color:#a9b0ba;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.ts{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln);font-size:12.5px}
+.ts em{font-style:normal;color:var(--mu);font-size:11.5px}
+.ts.crit em,.ts.crit span{color:#fca5a5;font-weight:600}.ts.ai span{color:#99f6e4}.ts.warn span{color:#fcd34d}
+#log{max-height:260px;overflow:auto;margin-top:8px}
+#log div{font-size:12px;padding:5px 0;border-bottom:1px solid var(--ln);color:#a9b0ba}
+#log time{color:var(--mu);margin-right:6px}
+</style>
+<aside id="side">
+  <section class="blk" data-v="eis dss tps">
+    <h2><span id="alTitle">Alerts</span> <span class="pill" id="alCount"></span><small>needs attention</small></h2>
+    <div id="alerts"></div>
+  </section>
+  <section class="blk" data-v="tps">
+    <h2><span class="dot" id="agDot"></span>AI agent <small id="agState">working in the background</small></h2>
+    <div class="stats" id="agStats"></div>
+    <div id="agBody">
+      <h3>Drafting now</h3><div id="agDraft"></div>
+      <h3>Waiting for doctor sign-off</h3><div id="agSign"></div>
+      <h3>Recent actions</h3><div id="agRecent"></div>
+    </div>
+  </section>
+  <section class="blk" data-v="tps">
+    <h2>Live transactions <small>bed management records</small></h2>
+    <div id="txBody"></div>
+  </section>
+  <section class="blk" data-v="dss">
+    <h2>Bottleneck analysis <small>root cause and actions</small></h2>
+    <div id="bnBody"></div>
+  </section>
+  <section class="blk" data-v="dss">
+    <h2>Next 24 hours <small>predicted bed occupancy</small></h2>
+    <div class="fig"><canvas id="chart"></canvas></div>
+    <div id="chartKey"></div>
+    <ul id="insights"></ul>
+    <details open>
+      <summary>What-if planner</summary>
+      <div class="ctl">
+        <label for="wSurg">Extra elective surgeries</label><span><input type="range" id="wSurg" min="0" max="6" value="0"> <b id="wSurgV">0</b></span>
+        <label for="wSurge">Emergency arrivals</label><span><input type="range" id="wSurge" min="1" max="2.5" step="0.25" value="1"> <b id="wSurgeV">1x</b></span>
+      </div>
+      <div class="cmp" id="cmp"></div>
+    </details>
+  </section>
+  <section class="blk" data-v="eis">
+    <h2>12-month trend <small>occupancy and length of stay</small></h2>
+    <div class="fig"><canvas id="eisChart"></canvas></div>
+    <div id="chartKey2"><span><b style="background:#8b929c"></b>Occupancy</span><span><b style="background:#e4e7eb"></b>Avg length of stay</span><span>dashed line = 85% target · sample history</span></div>
+  </section>
+  <section class="blk" data-v="eis">
+    <h2>Against target</h2><div id="eisTbl"></div>
+    <h3>Return on the AI agent, today</h3><div class="stats" id="eisAI"></div>
+    <h3>Revenue by payer, today</h3><div id="eisPay"></div>
+  </section>
+  <section class="blk" data-v="tps">
+    <details><summary>Activity log</summary><div id="log"></div></details>
+  </section>
+</aside>
+</main>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(3,7,15,.7);display:none;place-items:center;z-index:20;padding:16px}
+#modal.on{display:grid}
+.mbox{width:min(640px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;background:#0f1a2b;border:1px solid #2a3c5a;border-radius:14px;overflow:hidden}
+.mbox header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px;border-bottom:1px solid var(--ln)}
+.mbox header b{font-size:16px;display:block}
+.mbox header span{color:var(--mu);font-size:12.5px}
+.mt{display:flex;gap:4px;padding:10px 16px 0}
+.mt button{background:none;border:0;border-bottom:2px solid transparent;padding:7px 10px;cursor:pointer;color:var(--mu);font-weight:600}
+.mt button.on{color:var(--tx);border-color:var(--ai)}
+#mDoc{margin:12px 16px;padding:12px;background:#0a1322;border:1px solid var(--ln);border-radius:10px;white-space:pre-wrap;font:12.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow:auto;flex:1}
+.mbox footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--ln)}
+select{background:var(--p2);border:1px solid var(--ln);border-radius:7px;padding:5px 8px}
+#mTag{font-size:12px;color:var(--ai);font-weight:600}
+@media(max-width:1180px){
+  #viewbar{flex-wrap:wrap}#vdesc{flex-basis:100%;order:3}
+  html,body{height:auto}
+  #app{display:block;height:auto}
+  #kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #main{display:block}
+  #left{border-right:0}
+  #stage{height:64vh;min-height:380px}
+  #depts{grid-template-columns:repeat(7,180px);overflow-x:auto}
+  #side{padding:16px 18px}
+}
+@media(max-width:700px){
+  #vt{overflow-x:auto;max-width:100%}#iotpill{white-space:normal}#aistrip{max-width:calc(100% - 28px);bottom:56px}
+  #top{flex-wrap:wrap;gap:10px;padding:10px 12px;height:auto}
+  .brand span{display:none}
+  #clock b{font-size:18px}
+  #kpis{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px}
+  #depts{padding:10px 12px}
+  .rl{font-size:10.5px;padding:2px 7px}
+  #legend span:nth-child(n+5){display:none}
+}
+</style>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mName">
+  <div class="mbox">
+    <header><div><b id="mName"></b><span id="mMeta"></span></div><button class="btn" id="mClose">Close</button></header>
+    <div class="mt"><button data-d="sum" class="on">Discharge summary</button><button data-d="ins">Insurance claim</button><button data-d="wa">Family message</button></div>
+    <pre id="mDoc"></pre>
+    <footer><span id="mTag">Drafted by FlowCare AI</span><span style="display:flex;gap:8px;align-items:center"><select id="mLang" aria-label="Message language"><option value="en">English</option><option value="hi">Hindi</option></select><button class="btn ok" id="mSign">Sign and discharge</button></span></footer>
+  </div>
+</div>
+
+<style id="polish">
+/* flat, neutral, compact: shared rules for every view */
+b,strong,h2,h4{font-weight:600}
+#top,#viewbar{background:var(--p1)}
+#top{height:52px;gap:14px}
+#app{grid-template-rows:52px auto auto minmax(0,1fr)}
+.brand b{font-size:16px;font-weight:600;letter-spacing:0}
+.brand span{font-size:12px}
+.live{background:none;border:1px solid var(--ln2);border-radius:3px;color:var(--tx);font-weight:500;font-size:11px;letter-spacing:.06em;padding:2px 7px}
+.live i{width:7px;height:7px}
+#clock b{font-size:20px;font-weight:500;letter-spacing:0;font-variant-numeric:tabular-nums}
+#aiSw{border-radius:4px;background:var(--p2);border-color:var(--ln2);padding:5px 10px 5px 6px;font-weight:500;gap:8px}
+#aiSw b{font-weight:600}
+#aiSw .tr{width:30px;height:16px;border-radius:3px}
+#aiSw .tr::after{top:2px;left:2px;width:12px;height:12px;border-radius:2px}
+#aiSw[aria-checked=true] .tr::after{left:16px}
+#viewbar{padding:0 18px;gap:18px;min-height:44px}
+#vt{background:none;border:0;border-radius:0;padding:0;gap:2px;align-self:stretch}
+#vt button{border-radius:0;padding:7px 12px 6px;border-bottom:2px solid transparent;color:var(--mu)}
+#vt button b{font-weight:500;color:var(--mu)}
+#vt button span{font-size:10px;font-weight:500;color:#6b727c;letter-spacing:.04em}
+#vt button:hover b{color:var(--tx)}
+#vt button.on{background:none;color:var(--tx);border-bottom-color:var(--ai)}
+#vt button.on b{color:var(--tx);font-weight:600}#vt button.on span{color:var(--mu)}
+#vdesc{font-size:12px;line-height:1.5}
+#vdesc .s,#vdesc .h{color:var(--tx);font-weight:600}
+#vdesc .h{color:#c9b38a}
+#iotpill{border-radius:3px;background:none;border:1px solid var(--ln);color:var(--mu);padding:4px 9px;font-size:11.5px}
+#iotpill b{color:var(--tx);font-weight:500}
+#iotpill i{width:7px;height:7px;animation:none}
+/* KPI strip: one continuous bar with separators */
+#kpis{gap:0;padding:0;background:var(--bg);border-bottom:1px solid var(--ln)}
+.k{background:none;border:0;border-right:1px solid var(--ln);border-radius:0;padding:8px 14px 9px}
+.k:last-child{border-right:0}
+.k small{font-size:11.5px;color:var(--mu);margin-bottom:1px}
+.k strong{font-size:21px;font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums}
+.k em{font-size:11.5px;margin-top:1px}
+.k.bad strong{color:#f0776f}.k.ok strong{color:#57c26a}.k.warn strong{color:#ddb84a}.k.ai strong{color:var(--ai)}
+/* stage overlays */
+#stage{background:var(--bg)}
+#legend{background:rgba(17,19,23,.9);border:1px solid var(--ln);border-radius:4px;padding:5px 10px;gap:3px 14px;left:12px;top:10px}
+#legend span{background:none;border:0;border-radius:0;padding:0;font-size:11.5px;color:#c9ced6}
+#legend i{width:9px;height:9px;border-radius:1px}
+.rl{background:rgba(17,19,23,.88);border:1px solid #3a414b;border-radius:2px;padding:1px 6px;color:#d9dde2}
+.rl b{margin-left:5px;font-weight:600}
+.chip{border-radius:2px;padding:1px 6px}
+.chip.crit{box-shadow:none}
+.chip.bn{box-shadow:none;font-size:11px;padding:2px 7px;font-weight:600}
+.chip.oos{background:#3a3f47;color:#e4e7eb}
+.chip.ai{background:#13302c;border-color:#2b7c72;color:#cdeee9;font-weight:500}
+.chip.ai i{border-radius:1px;padding:0 3px;font-weight:600}
+.chip.iot{background:rgba(17,19,23,.88);border-color:#2b7c72;color:#9fded5;font-weight:500}
+.chip.hl{background:rgba(17,19,23,.88);border-color:#3a414b;font-weight:500}
+#aistrip{background:#15181c;border:1px solid var(--ln2);border-left:2px solid var(--ai);border-radius:3px;box-shadow:none;padding:6px 10px;font-size:12px;color:#c9ced6;left:12px;bottom:10px}
+#aistrip b{font-weight:600;color:var(--tx)}
+#aistrip.off{background:#15181c;border-color:var(--ln2);border-left-color:#5b636e;color:var(--mu)}
+.dot{width:7px;height:7px;box-shadow:none;animation:none}
+#views{right:12px;bottom:10px;gap:4px}
+#views button{background:#15181c;border:1px solid var(--ln2);border-radius:3px;padding:5px 9px;font-size:12px;font-weight:500}
+#views button:hover{border-color:#4a515c}
+#toast{background:var(--p2);border:1px solid var(--ln2);border-left-width:3px;border-radius:3px;box-shadow:0 4px 12px rgba(0,0,0,.35);padding:8px 10px;font-size:12.5px;right:12px;top:10px}
+#toast b{font-size:13px;font-weight:600}
+#tip{background:var(--p2);border:1px solid var(--ln2);border-radius:4px;box-shadow:0 4px 12px rgba(0,0,0,.4);padding:8px 10px;font-size:12px}
+#tip h4{font-size:13px;font-weight:600}
+#tip .st{background:none!important;padding:0;border-radius:0;font-weight:600;font-size:11.5px;display:inline-flex;align-items:center;gap:6px}
+#tip .st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+/* department strip: separators instead of cards */
+#left{border-right-color:var(--ln)}
+#depts{gap:0;padding:0;background:var(--bg);border-top:1px solid var(--ln)}
+.d{background:none;border:0;border-right:1px solid var(--ln);border-radius:0;padding:9px 14px 10px;box-shadow:none}
+.d:last-child{border-right:0}
+.d.hot{border-top:2px solid var(--r);padding-top:7px;box-shadow:none;border-color:var(--ln);border-top-color:var(--r)}
+.d h4{font-size:12px;font-weight:600}
+.d h4 span{font-weight:400}
+.d .big{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
+.sb{height:5px;border-radius:1px;margin:7px 0 6px;background:#262b32}
+.sb.tgt u{width:1px;background:#c9ced6}
+.dots{gap:3px 10px}
+.dots i{background:none!important;padding:0;border-radius:0;font-weight:500;font-size:11px;display:inline-flex;align-items:center;gap:5px}
+.dots i::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+/* side column */
+#side{background:var(--bg);padding:0 16px 24px}
+.blk{margin:0;padding:12px 0 14px;border-bottom:1px solid var(--ln)}
+.blk:last-child{border-bottom:0}
+.blk h2{font-size:13px;font-weight:600;margin:0 0 8px;gap:8px}
+.blk h2 small{font-size:11.5px;font-weight:400}
+.blk h3{font-size:11.5px;font-weight:500;margin:12px 0 5px}
+.pill{background:none;color:#f0776f;border-radius:0;padding:0;font-size:11.5px;font-weight:500}
+.al{grid-template-columns:7px minmax(0,1fr) auto;gap:9px;background:none;border:0;border-bottom:1px solid var(--ln);border-radius:0;padding:8px 0;margin:0;font-size:12px}
+.al .bar{width:7px;height:7px;border-radius:1px;margin-top:5px}
+.al b{font-size:12.5px;font-weight:600}
+.al p{color:#a9b0ba;margin-top:1px}
+.al time{font-size:11px;font-variant-numeric:tabular-nums;padding-top:2px}
+.al.ack{opacity:.5}
+.ackb{border:0;border-radius:0;padding:0;margin-top:3px;font-size:11px;color:var(--ai);text-decoration:underline;text-underline-offset:2px;background:none}
+.stats{gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:3px;overflow:hidden}
+.stats div{background:var(--p1);border:0;border-radius:0;padding:6px 9px}
+.stats b{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.task{background:none;border:0;border-bottom:1px solid var(--ln);border-radius:0;padding:7px 0;margin:0}
+.task .tt b{font-weight:600}
+.prog{height:3px;border-radius:0;background:#262b32}
+.prog i{border-radius:0}
+.btn{border-radius:3px;border-color:var(--ln2);background:var(--p2);font-weight:500;padding:4px 9px}
+.btn:hover{border-color:#4a515c}
+.btn.ok{background:#14786d;border-color:#14786d;color:#fff}
+.act{gap:8px;padding:6px 0}
+.act i{background:none!important;color:var(--mu);border:1px solid var(--ln2);border-radius:2px;font-weight:500;font-size:10px;padding:0 4px;line-height:16px;min-width:52px;text-align:center}
+.act time{font-variant-numeric:tabular-nums}
+.fig{background:var(--p1);border:1px solid var(--ln);border-radius:3px;height:160px}
+#chartKey b,#chartKey2 b{height:2px;border-radius:0}
+details{background:none;border:1px solid var(--ln);border-radius:3px;padding:7px 10px}
+summary{font-weight:500;font-size:12.5px}
+.cmp{gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:3px;overflow:hidden}
+.cmp div{background:var(--p1);border-radius:0}
+.cmp b{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+.tbl{font-size:12px;font-variant-numeric:tabular-nums}
+.tbl th{font-weight:500;font-size:11px;padding:4px 6px}
+.tbl td{padding:5px 6px}
+.ev{color:var(--tx)}
+.tbl td:first-child{color:var(--mu)}
+.sd{width:7px;height:7px}
+.card2{background:var(--p1);border:1px solid var(--ln);border-left:3px solid var(--g);border-radius:3px;padding:8px 10px}
+.card2.bad{border-left-color:var(--r)}.card2 b{font-size:13px;font-weight:600}
+.rec li{margin:4px 0}
+.pay{height:6px;border-radius:1px}
+#log div{font-size:11.5px}
+#log time{font-variant-numeric:tabular-nums}
+/* drafts dialog */
+.mbox{background:var(--p1);border:1px solid var(--ln2);border-radius:5px}
+.mbox header b{font-size:15px;font-weight:600}
+.mt button{font-weight:500}
+#mDoc{background:var(--bg);border:1px solid var(--ln);border-radius:3px;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+select{border-radius:3px;background:var(--p2);border-color:var(--ln2)}
+#mTag{font-weight:500}
+@media(max-width:1180px){#app{grid-template-rows:none}#kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.k{border-bottom:1px solid var(--ln)}#depts{grid-template-columns:repeat(7,170px)}#side{padding:0 18px 24px}}
+@media(max-width:700px){#kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#top{height:auto;padding:8px 12px}#vt button{padding:6px 8px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script>
+{
+/* =========================================================
+   1. Patient-flow simulation (pure data)
+   ========================================================= */
+const SIM_RATE=1; // simulated minutes per real second
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const UNITS=['er','ot','icu','step','ward'];
+const CAP={er:6,ot:3,icu:8,step:8,ward:16};
+const UNAME={er:'Emergency',ot:'Operation theatres',icu:'ICU',step:'Step-down ward',ward:'General ward',rad:'Radiology',lab:'Lab and pharmacy'};
+const STAGE_UNIT={er:'er',ot:'ot',icu:'icu',step:'step',ward:'ward'};
+const NEXT_UNIT={er:'ward',ot:'icu',icu:'step',step:'ward',ward:null};
+const FIRST_M=['Ramesh','Arjun','Mohan','Imran','Suresh','Vikram','Rahul','Gopal','Harish','Baldev','Joseph','Sanjay','Prakash','Naveen'],FIRST_F=['Sunita','Priya','Kavita','Lakshmi','Anita','Meena','Farida','Neha','Pooja','Asha','Rekha','Zoya','Deepa','Shabana'];
+const LAST=['Sharma','Reddy','Iyer','Khan','Patel','Singh','Nair','Das','Gowda','Verma','Kulkarni','Rao','Mehta','Joshi','Menon','Fernandes'];
+const DOCN=['Dr Mehta','Dr Rao','Dr Iyer','Dr Kapoor','Dr Banerjee','Dr Thomas','Dr Qureshi','Dr Menon','Dr Sethi','Dr Pillai','Dr Bhatt','Dr Arora'];
+const SURG=[
+ {dx:'Triple vessel coronary artery disease',proc:'Coronary artery bypass grafting (CABG)',pkg:'Cardiothoracic surgery: CABG',amt:185000,meds:['Aspirin 75 mg once daily','Atorvastatin 40 mg at night','Metoprolol 25 mg twice daily','Pantoprazole 40 mg once daily for 7 days']},
+ {dx:'Severe mitral valve stenosis',proc:'Mitral valve replacement',pkg:'Cardiothoracic surgery: valve replacement',amt:210000,meds:['Warfarin as per INR','Furosemide 20 mg once daily','Metoprolol 25 mg twice daily']},
+ {dx:'Osteoarthritis of right knee',proc:'Total knee replacement',pkg:'Orthopaedics: total knee replacement',amt:120000,meds:['Paracetamol 650 mg when needed','Enoxaparin 40 mg once daily for 10 days','Calcium and vitamin D once daily']},
+ {dx:'Atrial septal defect',proc:'ASD device closure',pkg:'Cardiac surgery: ASD closure',amt:140000,meds:['Aspirin 75 mg once daily','Paracetamol when needed']}];
+const ERDX=['Chest pain','Breathlessness','Road traffic injury','Fracture','High fever','Stroke symptoms','Abdominal pain'];
+const SLOTS=[480,570,660,780,870,960],XSLOTS=[1020,1080,1140,690,900,1200];
+
+function newState(){
+  const now=new Date();
+  const s={t:now.getHours()*60+now.getMinutes()+now.getSeconds()/60,nextId:1,patients:[],beds:{},machines:[],staff:[],erAcc:0,slots:{},scanQ:1,labQ:2};
+  for(const u of UNITS)s.beds[u]=Array.from({length:CAP[u]},()=>({status:'free',pid:null,until:0}));
+  s.machines=[['MRI','rad'],['CT scanner','rad'],['X-ray','rad'],['Ultrasound','rad'],['Blood analyser','lab'],['Pharmacy robot','lab']].map(([n,r],i)=>({id:i,name:n,room:r,status:'free',until:0}));
+  const st=[['er','doctor',2],['er','nurse',3],['ot','doctor',3],['ot','nurse',3],['icu','doctor',2],['icu','nurse',4],['step','doctor',1],['step','nurse',2],['ward','doctor',2],['ward','nurse',3],['rad','tech',2],['lab','tech',2]];
+  let id=0,dn=0;
+  for(const[d,r,n]of st)for(let i=0;i<n;i++)s.staff.push({id:id++,dept:d,role:r,busy:false,until:0,active:true,name:r==='doctor'?DOCN[dn++]:''});
+  s.staff.push({id:id++,dept:'er',role:'doctor',busy:false,until:0,active:false,oncall:true,offAt:0,name:'Dr Arora'});
+  const m=s.t%1440;for(const sl of SLOTS.concat(XSLOTS))if(sl<m)s.slots['0-'+sl]=1;
+  return s;
+}
+class Sim{
+  constructor(s,rng,o){this.s=s;this.rng=rng;this.o=o;this.ev=[]}
+  R(a,b){return a+(b-a)*this.rng()}
+  pick(a){return a[Math.floor(this.rng()*a.length)]}
+  emit(e){if(!this.o.forecast)this.ev.push(e)}
+  dur(stage){const o=this.o,f=o.forecast&&o.ai;switch(stage){
+    case 'er':return this.R(60,170);
+    case 'ot':return this.R(150,280);
+    case 'icu':return this.R(900,1500)*(f?.85:1);
+    case 'step':return this.R(480,900)*(f?.85:1);
+    case 'ward':return this.R(720,1700);
+    case 'paper':return o.ai?(o.forecast?this.R(45,75):1e9):this.R(240,360);
+    case 'erdis':case 'leave':return this.R(20,40);
+    default:return 0}}
+  makePatient(kind){
+    const s=this.s,sex=this.rng()<.55?'M':'F',p={id:s.nextId++,name:this.pick(sex==='M'?FIRST_M:FIRST_F)+' '+this.pick(LAST),age:Math.floor(this.R(kind==='surg'?38:18,82)),sex,kind,ri:0,stage:null,unit:null,bed:-1,timer:0,plan:0,blocked:false,stageStart:s.t,admit:s.t,hist:{},vit:{hr:80,spo2:97,rr:16},alertUntil:0,alerts:0,insurer:this.rng()<.6?'Ayushman Bharat PM-JAY':this.pick(['Star Health','HDFC ERGO','Niva Bupa'])};
+    if(kind==='surg'){p.info=this.pick(SURG);p.route=['preop','ot','icu','step','ward','paper','leave']}
+    else{p.info={dx:this.pick(ERDX)};const r=this.rng();
+      p.route=r<.15?['wait','er','icu','step','ward','paper','leave']:r<.55?['wait','er','ward','paper','leave']:['wait','er','erdis','leave'];
+      if(p.route.includes('ward'))p.info={...p.info,proc:'Medical management',pkg:'General medicine: inpatient care',amt:45000,meds:['Paracetamol 650 mg when needed','Pantoprazole 40 mg once daily']};
+      if(this.rng()<.6)s.scanQ++;s.labQ++}
+    p.stage=p.route[0];s.patients.push(p);return p;
+  }
+  freeBed(p){if(p.unit&&p.bed>=0){const b=this.s.beds[p.unit][p.bed];b.pid=null;b.status='clean';b.until=this.s.t+(this.o.ai?this.R(18,28):this.R(30,50));this.emit({type:'clean',m:b.until-this.s.t})}p.unit=null;p.bed=-1}
+  tryAdvance(p){
+    const next=p.route[p.ri+1],fu=p.unit,prev=p.stageStart;
+    if(next===undefined){p.gone=true;this.freeBed(p);return}
+    const u=STAGE_UNIT[next];
+    if(u){const bi=this.s.beds[u].findIndex(b=>b.status==='free');
+      if(bi<0){if(!p.blocked){p.blocked=true;p.blockedSince=this.s.t}return}
+      this.freeBed(p);const b=this.s.beds[u][bi];b.status='occ';b.pid=p.id;p.unit=u;p.bed=bi}
+    else if(next==='leave')this.freeBed(p);
+    const from=p.stage;p.ri++;p.stage=next;p.timer=this.dur(next);p.plan=p.timer;p.stageStart=this.s.t;p.blocked=false;p.recommended=false;p.hist[next]=this.s.t;
+    this.emit({type:'move',p,from,to:next,fu,waited:this.s.t-prev});
+  }
+  step(dt){
+    const s=this.s,o=this.o;s.t+=dt;
+    const day=Math.floor(s.t/1440),m=s.t%1440,h=m/60;
+    const shape=h<7?.45:h<12?.85:h<17?1:h<22?1.45:.7;
+    s.erAcc+=.9*shape*o.surge*dt/60;
+    while(s.erAcc>=1){s.erAcc--;const p=this.makePatient('er');this.emit({type:'arrive',p})}
+    for(const sl of SLOTS.concat(XSLOTS.slice(0,o.extraSurg||0))){const k=day+'-'+sl;if(m>=sl&&!s.slots[k]){s.slots[k]=1;this.emit({type:'elective',p:this.makePatient('surg')})}}
+    for(const p of s.patients)if(p.timer>0)p.timer-=dt;
+    const order=['leave','erdis','paper','ward','step','icu','ot','er','preop','wait'];
+    const ps=s.patients.slice().sort((a,b)=>order.indexOf(a.stage)-order.indexOf(b.stage)||a.stageStart-b.stageStart);
+    for(const p of ps)if(p.timer<=0&&!p.gone)this.tryAdvance(p);
+    s.patients=s.patients.filter(p=>!p.gone);
+    for(const u of UNITS)for(const b of s.beds[u])if((b.status==='clean'||b.status==='broken')&&s.t>=b.until&&b.pid==null){if(b.status==='broken')this.emit({type:'fixed',what:UNAME[u]+' bed'});b.status='free'}
+    const inpat=s.patients.filter(p=>p.unit&&p.unit!=='ot').length;
+    s.scanQ+=inpat*.05*dt/60;s.labQ+=inpat*.04*dt/60;
+    for(const mc of s.machines){
+      if(mc.status!=='free'&&s.t>=mc.until){if(mc.status==='broken')this.emit({type:'fixed',what:mc.name});mc.status='free'}
+      if(mc.status==='free'){const q=mc.room==='rad'?'scanQ':'labQ';if(s[q]>=1){s[q]--;mc.status='busy';mc.until=s.t+this.R(15,40)}}
+    }
+    if(o.breakdowns&&this.rng()<.11*dt/60){
+      const free=s.machines.filter(x=>x.status==='free');const fb=[];for(const u of ['icu','step','ward','er'])s.beds[u].forEach((b,i)=>{if(b.status==='free')fb.push([u,i])});
+      if(this.rng()<.6&&free.length){const mc=this.pick(free);mc.status='broken';mc.until=s.t+this.R(120,220);this.emit({type:'broken',mc})}
+      else if(fb.length){const[u,i]=this.pick(fb);const b=s.beds[u][i];b.status='broken';b.until=s.t+this.R(100,200);this.emit({type:'bedbroken',u,i})}
+    }
+    for(const f of s.staff){
+      if(f.oncall&&f.active&&s.t>f.offAt){f.active=false;this.emit({type:'offcall',f})}
+      if(!f.active||s.t<f.until)continue;f.until=s.t+this.R(15,40);f.busy=this.rng()<this.load(f.dept)}
+    if(!o.forecast){
+      for(const p of s.patients){if(p.unit!=='step'&&p.unit!=='icu')continue;const v=p.vit;if(s.t<p.alertUntil)continue;
+        v.hr=Math.round(Math.min(104,Math.max(62,v.hr+(this.rng()-.5)*5)));v.spo2=Math.round(Math.min(99,Math.max(94,v.spo2+(this.rng()-.5)*1.6)));v.rr=Math.round(Math.min(21,Math.max(12,v.rr+(this.rng()-.5)*1.6)));
+        if(p.unit==='step'&&this.rng()<.045*dt/60){v.spo2=87+Math.floor(this.rng()*3);v.hr=118+Math.floor(this.rng()*14);p.alertUntil=s.t+18;p.alerts++;this.emit({type:'vital',p})}
+      }
+    }
+  }
+  load(d){const s=this.s;
+    if(d==='rad'||d==='lab'){const ms=s.machines.filter(m=>m.room===d);return Math.min(.95,.15+ms.filter(m=>m.status==='busy').length/ms.length)}
+    const occ=s.beds[d].filter(b=>b.status==='occ').length/CAP[d];
+    const wait=d==='er'?s.patients.filter(p=>p.stage==='wait').length*.08:0;
+    return Math.min(.95,.05+occ*.6+wait)}
+}
+
+/* live hospital with a realistic starting point */
+let AI=true;
+const live=new Sim(newState(),mulberry(11),{ai:true,surge:1,extraSurg:0,breakdowns:true});
+(function seed(){
+  const S=live,s=S.s,h=(s.t%1440)/60;
+  const place=(kind,stage,unit,frac)=>{const p=S.makePatient(kind);
+    if(!p.route.includes(stage))p.route=['wait','er','ward','paper','leave'];
+    p.ri=p.route.indexOf(stage);p.stage=stage;
+    if(unit){const bi=s.beds[unit].findIndex(b=>b.status==='free');s.beds[unit][bi].status='occ';s.beds[unit][bi].pid=p.id;p.unit=unit;p.bed=bi}
+    p.plan=S.dur(stage);p.timer=p.plan*frac;p.stageStart=s.t-p.plan*(1-frac);p.admit=s.t-S.R(900,3600);
+    const r=p.route;for(let i=0;i<=p.ri;i++)p.hist[r[i]]=s.t-(p.ri-i+1)*S.R(300,700);p.hist[stage]=p.stageStart;return p};
+  for(let i=0;i<6;i++)place('surg','icu','icu',S.R(.15,1));
+  for(let i=0;i<6;i++)place('surg','step','step',S.R(.15,1));
+  for(let i=0;i<10;i++)place(i%2?'surg':'er','ward','ward',S.R(.08,1));
+  for(let i=0;i<3;i++){const p=place('surg','paper','ward',1);p.timer=1e9;p.stageStart=s.t-S.R(5,35)}
+  for(let i=0;i<3;i++)place('er','er','er',S.R(.2,1));
+  if(h>=8&&h<17)for(let i=0;i<2;i++)place('surg','ot','ot',S.R(.2,.9));
+  for(let i=0;i<2;i++)S.makePatient('er');
+  const ct=s.machines[1];ct.status='broken';ct.until=s.t+95;
+  s.beds.ward[13].status='broken';s.beds.ward[13].until=s.t+130;s.scanQ=2;s.labQ=2;
+})();
+
+/* =========================================================
+   2. Time helpers (real clock; sim offsets mapped onto it)
+   ========================================================= */
+const pad2=n=>String(n).padStart(2,'0');
+const hm=d=>pad2(d.getHours())+':'+pad2(d.getMinutes());
+const atSim=t=>new Date(Date.now()+(t-live.s.t)*60000);
+const sameDay=(a,b)=>a.toDateString()===b.toDateString();
+function whenLabel(d){const n=new Date();if(sameDay(d,n))return hm(d);const tm=new Date(n);tm.setDate(n.getDate()+1);if(sameDay(d,tm))return 'tomorrow '+hm(d);return d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'})+' '+hm(d)}
+const dur=m=>{m=Math.max(0,Math.round(m));return m<60?m+' min':Math.floor(m/60)+' h '+pad2(m%60)+' m'};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const pMap=()=>{const m=new Map();for(const p of live.s.patients)m.set(p.id,p);return m};
+
+/* =========================================================
+   3. Three.js scene: site, building, furniture, people
+   ========================================================= */
+THREE.ColorManagement.legacyMode=false;
+const canvas=$('c'),stage=$('stage');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(1.75,devicePixelRatio||1));
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.82;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const SKY=0xbfd6e4;
+scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,240,600);
+const pmrem=new THREE.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(),.04).texture;
+const cam=new THREE.PerspectiveCamera(24,1,1,2500);
+const ctr=new THREE.OrbitControls(cam,canvas);ctr.enableDamping=true;ctr.dampingFactor=.08;ctr.maxPolarAngle=1.22;ctr.minDistance=18;ctr.maxDistance=900;
+let userMoved=false;ctr.addEventListener('start',()=>{userMoved=true});
+const _off=new THREE.Vector3();ctr.addEventListener('change',()=>{const t=ctr.target,cx=Math.min(60,Math.max(-56,t.x)),cz=Math.min(42,Math.max(-42,t.z));if(cx!==t.x||cz!==t.z||t.y!==0){_off.set(cx-t.x,-t.y,cz-t.z);t.add(_off);cam.position.add(_off)}});
+scene.add(new THREE.HemisphereLight(0xeef4ff,0x46653a,.55));
+const sun=new THREE.DirectionalLight(0xffeed6,2.0);sun.position.set(-55,105,75);sun.castShadow=true;
+sun.shadow.mapSize.set(3072,3072);Object.assign(sun.shadow.camera,{left:-125,right:125,top:100,bottom:-100,near:10,far:420});sun.shadow.bias=-.0003;sun.shadow.normalBias=.025;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xd6e6ff,.45);fill.position.set(70,60,-60);scene.add(fill);
+
+const FY=.4;
+const MC={},GC={};
+const M=(c,r=.75,m=0,x)=>{const k=c+'|'+r+'|'+m+'|'+(x?JSON.stringify(x):'');return MC[k]||(MC[k]=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:r,metalness:m},x||{})))};
+const G=(k,f)=>GC[k]||(GC[k]=f());
+const BOX=(w,h,d)=>G('b'+w+'|'+h+'|'+d,()=>new THREE.BoxGeometry(w,h,d));
+const RB=(w,h,d,r=.06)=>G('r'+w+'|'+h+'|'+d+'|'+r,()=>new THREE.RoundedBoxGeometry(w,h,d,2,Math.min(r,w/2-.001,h/2-.001,d/2-.001)));
+const CYL=(a,b,h,n=16)=>G('c'+a+'|'+b+'|'+h+'|'+n,()=>new THREE.CylinderGeometry(a,b,h,n));
+const SPH=(r,a=16,b=12)=>G('s'+r+'|'+a,()=>new THREE.SphereGeometry(r,a,b));
+const ST=new THREE.Group();scene.add(ST); // static geometry, merged after build
+function mesh(geo,mat,x,y,z,parent=scene,cast=true){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m}
+const sm=(geo,mat,x,y,z,parent=ST,cast=true)=>mesh(geo,mat,x,y,z,parent,cast);
+function grp(x,z,rot=0,parent=ST){const g=new THREE.Group();g.position.set(x,FY,z);g.rotation.y=rot;parent.add(g);return g}
+function rr(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function texCanvas(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}
+const PADT=texCanvas(128,128,x=>{rr(x,6,6,116,116,20);x.fillStyle='rgba(255,255,255,.55)';x.fill();x.lineWidth=7;x.strokeStyle='rgba(255,255,255,1)';x.stroke()});
+const GLOW=texCanvas(128,128,x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(.5,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+const AOT=texCanvas(8,64,x=>{const g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.35,'rgba(0,0,0,.45)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,8,64)});
+const AOM=new THREE.MeshBasicMaterial({map:AOT,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+const BLOB=new THREE.MeshBasicMaterial({map:GLOW,color:0x000000,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+const PLANE=(w,d)=>G('pl'+w+'|'+d,()=>{const g=new THREE.PlaneGeometry(w,d);g.rotateX(-Math.PI/2);return g});
+const blob=(x,z,w,d,parent=ST,y=.012)=>sm(PLANE(w,d),BLOB,x,y,z,parent,false);
+
+/* ---- floor and ground textures ---- */
+function T(n,draw,size){const t=texCanvas(n,n,draw);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/size,1/size);return t}
+function speck(x,n,dens,cols,sz=1.6){for(let i=0;i<n*n*dens;i++){x.fillStyle=cols[i%cols.length];x.fillRect(Math.random()*n,Math.random()*n,sz,sz)}}
+function grid(x,n,c,col,w){const s=n/c;x.strokeStyle=col;x.lineWidth=w;for(let i=0;i<=c;i++){x.beginPath();x.moveTo(i*s,0);x.lineTo(i*s,n);x.stroke();x.beginPath();x.moveTo(0,i*s);x.lineTo(n,i*s);x.stroke()}}
+function checker(x,n,c,a,b,grout,gw,v=.04){const s=n/c;for(let i=0;i<c;i++)for(let j=0;j<c;j++){x.fillStyle=(i+j)%2?b:a;x.fillRect(i*s,j*s,s,s);x.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*v})`;x.fillRect(i*s,j*s,s,s)}speck(x,n,.012,['rgba(0,0,0,.05)','rgba(255,255,255,.12)']);grid(x,n,c,grout,gw)}
+function planks(x,n){const cols=['#c99a6b','#bd8c5d','#d3a87a','#b7855a','#c69669','#cfa173'];const rh=n/8;
+  for(let r=0;r<8;r++){let px=-Math.random()*180;while(px<n){const L=150+Math.random()*170,c=cols[Math.floor(Math.random()*cols.length)];
+    for(const ox of [0,-n]){if(px+ox+L<0)continue;x.fillStyle=c;x.fillRect(px+ox,r*rh,L,rh);x.strokeStyle='rgba(90,55,30,.13)';x.lineWidth=1;for(let k=0;k<5;k++){const y=r*rh+5+((k*13+r*7)%(rh-10));x.beginPath();x.moveTo(px+ox,y);x.bezierCurveTo(px+ox+L*.3,y+3,px+ox+L*.6,y-3,px+ox+L,y);x.stroke()}x.fillStyle='rgba(60,35,20,.4)';x.fillRect(px+ox,r*rh,2,rh)}px+=L}
+    x.fillStyle='rgba(60,35,20,.35)';x.fillRect(0,r*rh,n,2)}}
+function marble(x,n){checker(x,n,4,'#efe9df','#c4cbd5','rgba(120,120,130,.3)',2,.02);x.lineWidth=1.2;for(let i=0;i<26;i++){x.strokeStyle=`rgba(140,140,155,${.08+Math.random()*.1})`;const a=Math.random()*n,b=Math.random()*n;x.beginPath();x.moveTo(a,b);x.bezierCurveTo(a+40,b+30,a+80,b-20,a+140,b+25);x.stroke()}}
+const FT={
+  ward:T(512,(x,n)=>checker(x,n,8,'#9fd2bd','#eef6f2','rgba(50,90,75,.35)',3),15),
+  step:T(512,(x,n)=>checker(x,n,8,'#e2c28e','#f6eddb','rgba(115,85,50,.32)',3),15),
+  icu:T(512,(x,n)=>checker(x,n,4,'#b9d2ea','#d3e3f2','rgba(70,95,135,.45)',3),8),
+  ot:T(512,(x,n)=>{x.fillStyle='#b6dccb';x.fillRect(0,0,n,n);speck(x,n,.05,['#b7d6c8','#e4f2eb','#aecfbf','#d7ece2']);grid(x,n,2,'rgba(60,105,90,.35)',3)},6),
+  er:T(512,(x,n)=>checker(x,n,8,'#e6b598','#f5e0d2','rgba(130,85,60,.32)',3),12),
+  cor:T(512,(x,n)=>{x.fillStyle='#c3cad3';x.fillRect(0,0,n,n);speck(x,n,.05,['#97a3b1','#f1f3f6','#b6bfca','#7c8999','#c8a989','#9bb3a3']);grid(x,n,4,'rgba(80,92,108,.28)',2)},6),
+  rad:T(512,(x,n)=>checker(x,n,4,'#c8bce6','#ddd5f0','rgba(90,80,140,.4)',3),8),
+  lab:T(512,(x,n)=>checker(x,n,8,'#d3e2ee','#edf3f8','rgba(95,120,145,.4)',3),8),
+  dis:T(512,(x,n)=>planks(x,n),9),
+  atr:T(512,(x,n)=>marble(x,n),8)};
+const GRASS=T(512,(x,n)=>{x.fillStyle='#4a8636';x.fillRect(0,0,n,n);speck(x,n,.35,['#3f7a2f','#5d9c45','#467f34','#68a84d','#55933f','#38702a'],2)},12);
+const ASPH=T(512,(x,n)=>{x.fillStyle='#596170';x.fillRect(0,0,n,n);speck(x,n,.3,['#4c5361','#666f7d','#5e6675','#525a68'],2)},10);
+const PAVT=T(512,(x,n)=>checker(x,n,4,'#d2d5d9','#c8ccd1','rgba(0,0,0,.16)',3,.03),6);
+const shapeOf=pts=>{const s=new THREE.Shape();pts.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();return s};
+const rect=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+function flat(pts,mat,y,parent=ST){const g=new THREE.ShapeGeometry(shapeOf(pts));g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.y=y;m.receiveShadow=true;parent.add(m);return m}
+
+/* ---- site ---- */
+const GRASSM=new THREE.MeshStandardMaterial({map:GRASS,roughness:.95,envMapIntensity:.2});
+const ROADM=new THREE.MeshStandardMaterial({map:ASPH,roughness:.9,envMapIntensity:.2});
+const PAVEM=new THREE.MeshStandardMaterial({map:PAVT,roughness:.8,envMapIntensity:.3});
+const LINEM=M(0xf8fafc,.6),YEL=M(0xfacc15,.6);
+flat(rect(-520,-520,520,520),GRASSM,0);
+flat(rect(-320,55,320,67),ROADM,.03);flat(rect(-320,52,320,55),PAVEM,.035);flat(rect(-320,67,320,70),PAVEM,.035);
+for(let x=-316;x<320;x+=9)sm(BOX(4,.02,.3),LINEM,x,.05,61,ST,false);
+flat(rect(-54,-40,58,40),PAVEM,.025);
+flat(rect(-26,27,34,42),PAVEM,.03);
+flat(rect(-66,10,-57,55),ROADM,.032);flat(rect(-57,11,-54.2,23),ROADM,.033);
+flat(rect(0,42,8,55),ROADM,.033);flat(rect(-18,36,26,42),ROADM,.034);
+for(let x=-16;x<25;x+=3)sm(BOX(1.4,.02,.18),LINEM,x,.05,39,ST,false);
+flat(rect(60,-36,104,44),ROADM,.03);flat(rect(72,44,80,55),ROADM,.032);flat(rect(58,-38,106,-36),PAVEM,.033);
+for(const z of [-28,-10,8,26])for(let x=61.5;x<103;x+=3.2){sm(BOX(.12,.02,5),LINEM,x,.05,z-2.6,ST,false);sm(BOX(.12,.02,5),LINEM,x,.05,z+2.6,ST,false)}
+// ambulance bay markings
+for(let z=12;z<22.5;z+=1.4)sm(BOX(2.6,.02,.35),YEL,-55.6,.05,z,ST,false);
+// helipad
+{const g=grp(82,-62,0);g.position.y=0;sm(CYL(9,9,.2,48),M(0x55606f,.8),0,.1,0,g,false);
+ sm(G('hring',()=>{const r=new THREE.RingGeometry(7.4,8,48);r.rotateX(-Math.PI/2);return r}),YEL,0,.22,0,g,false);
+ sm(BOX(.9,.03,6),LINEM,-2,.22,0,g,false);sm(BOX(.9,.03,6),LINEM,2,.22,0,g,false);sm(BOX(3.2,.03,.9),LINEM,0,.22,0,g,false)}
+// trees
+const TR=mulberry(5);
+const LEAF=[M(0x4f9a3e,.85),M(0x5aa646,.85),M(0x3f8a3a,.85),M(0x6aae4d,.85)],BARK=M(0x6b4a2f,.9);
+function tree(x,z,s=1){const k=Math.floor(TR()*4),g=grp(x,z,TR()*6);g.position.y=0;
+  if(TR()<.25){sm(CYL(.18*s,.24*s,1.2*s,8),BARK,0,.6*s,0,g);sm(G('cone',()=>new THREE.ConeGeometry(1.8,4.2,14)),LEAF[2],0,3.2*s,0,g).scale.setScalar(s);return}
+  sm(CYL(.2*s,.3*s,2.4*s,8),BARK,0,1.2*s,0,g);
+  for(const[a,b,c,r]of [[0,3.4,0,1.9],[.9,3,.4,1.35],[-.8,3.1,-.5,1.4],[.1,4.2,-.2,1.25]]){const m=sm(SPH(1,18,14),LEAF[(k+(a>0?1:0))%4],a*s,b*s,c*s,g);m.scale.setScalar(r*s)}}
+for(let x=-120;x<=110;x+=11)tree(x+TR()*3,48.5+TR()*1.5,.95+TR()*.3);
+for(let x=-150;x<=150;x+=12)tree(x+TR()*3,75+TR()*3,1.05);
+for(let i=0;i<40;i++){const x=-115+TR()*225,z=-46-TR()*48;if(Math.hypot(x-82,z+62)<14)continue;tree(x,z,.9+TR()*.5)}
+for(let i=0;i<18;i++)tree(-74-TR()*44,-34+TR()*82,.9+TR()*.4);
+for(let z=-30;z<=40;z+=8)tree(110+TR()*4,z,1);
+for(const[x,z]of [[-44,46],[-34,47],[-24,46],[38,46],[48,47],[58,46],[82,-1],[82,17]])tree(x,z,1);
+// hedges, flower beds, benches, lamps
+const HEDGE=M(0x3e7c34,.9);
+for(const[x,z,w,d]of [[-38,39,20,1.2],[46,39,20,1.2],[-2,-38.5,90,1.2],[56,0,1.2,70],[-51.5,-12,1.2,40]])sm(RB(w,1.1,d,.4),HEDGE,x,.55,z);
+function flowers(x,z,w,d){sm(RB(w,.3,d,.1),M(0x6b4f3a,.95),x,.15,z,ST,false);const F=[M(0xf472b6,.6),M(0xfacc15,.6),M(0xf8fafc,.6),M(0xfb7185,.6)];for(let i=0;i<w*d*2.2;i++)sm(SPH(.16,8,6),F[i%4],x-w/2+.3+TR()*(w-.6),.38,z-d/2+.3+TR()*(d-.6),ST,false)}
+flowers(-12,32,6,2);flowers(20,32,6,2);flowers(4,47,3,3);
+function bench(x,z,rot){const g=grp(x,z,rot);g.position.y=x>-54&&x<58&&z>-40&&z<42?.03:0;for(const dz of [-.18,0,.18])sm(BOX(2,.06,.14),M(0x9a6b42,.7),0,.48,dz,g);sm(BOX(2,.4,.06),M(0x9a6b42,.7),0,.72,-.3,g);for(const dx of [-.85,.85])sm(BOX(.08,.45,.6),M(0x374151,.4,.6),dx,.23,0,g)}
+bench(-16,34,Math.PI);bench(24,34,Math.PI);bench(-30,-38.5,0);bench(30,-38.5,0);
+function lamp(x,z){sm(CYL(.08,.1,6,8),M(0x374151,.4,.6),x,3,z,ST,true);sm(BOX(1.2,.12,.35),M(0x374151,.4,.6),x+.5,6,z,ST,false);sm(BOX(.8,.05,.25),new THREE.MeshBasicMaterial({color:0xfff7d6}),x+.7,5.93,z,ST,false)}
+for(let x=-100;x<=100;x+=20)lamp(x,53.2);for(const z of [-20,0,20,40])lamp(58.5,z);
+// signage
+function signTex(t1,t2,bg,fg){return texCanvas(1024,256,(x,w,h)=>{x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.font='800 92px Inter, Arial, sans-serif';x.fillText(t1,w/2,t2?h*.38:h/2);if(t2){x.font='600 48px Inter, Arial, sans-serif';x.globalAlpha=.85;x.fillText(t2,w/2,h*.75)}})}
+{const g=grp(-6,46,0);g.position.y=0;sm(RB(9,2.4,.8,.12),M(0x334155,.5,.2),0,1.2,0,g);const f=sm(PLANE(8.4,2.1),new THREE.MeshBasicMaterial({map:signTex('SANJEEVANI','Heart Hospital','#0f766e','#ffffff')}),0,1.25,.41,g,false);f.rotation.x=0;f.geometry=G('vpl',()=>new THREE.PlaneGeometry(8.4,2.1))}
+{const g=grp(-61.5,49,0);g.position.y=0;sm(CYL(.12,.12,4,8),M(0x334155,.4,.5),-1.6,2,0,g);sm(CYL(.12,.12,4,8),M(0x334155,.4,.5),1.6,2,0,g);sm(BOX(4,1.1,.2),M(0xb91c1c,.5),0,3.6,0,g);const f=sm(G('epl',()=>new THREE.PlaneGeometry(3.8,.95)),new THREE.MeshBasicMaterial({map:signTex('EMERGENCY','','#b91c1c','#ffffff')}),0,3.6,.11,g,false)}
+// parked cars
+const CARC=[0xe2e8f0,0x94a3b8,0x334155,0x1e293b,0xb91c1c,0x1d4ed8,0xf8fafc,0x475569,0xd97706];
+for(const z of [-28,-10,8,26])for(const side of [-1,1])for(let x=63.1;x<103;x+=3.2){if(TR()<.3)continue;const g=grp(x,z+side*2.6,TR()<.5?0:Math.PI);g.position.y=0;
+  const col=CARC[Math.floor(TR()*CARC.length)];sm(RB(1.85,.78,4.1,.28),M(col,.3,.5),0,.6,0,g);sm(RB(1.6,.6,2.2,.24),M(0x1e293b,.15,.4),0,1.18,.15,g);blob(0,0,2.4,4.8,g,.04)}
+// ambulance at the emergency bay
+const AMBS=grp(-55.5,17,Math.PI/2);AMBS.position.y=0;
+sm(RB(2.3,2.4,4.5,.2),M(0xf8fafc,.35),0,1.6,.4,AMBS);sm(RB(2.2,1.7,1.7,.2),M(0xf8fafc,.35),0,1.2,-2.3,AMBS);
+sm(BOX(2.34,.34,4.54),M(0xdc2626,.5),0,1.25,.4,AMBS);sm(BOX(2.24,.34,1.74),M(0xdc2626,.5),0,1.0,-2.3,AMBS);sm(RB(2,.75,.1,.05),M(0x0f172a,.1,.3),0,1.65,-3.12,AMBS);
+for(const[x,z]of [[-1,-2.1],[1,-2.1],[-1,1.8],[1,1.8]]){const w=sm(CYL(.43,.43,.32,18),M(0x111827,.8),x,.43,z,AMBS);w.rotation.z=Math.PI/2}
+blob(0,0,3.2,6.6,AMBS,.04);
+const AMB=new THREE.Group();AMB.position.set(-55.5,0,17);AMB.rotation.y=Math.PI/2;scene.add(AMB);
+const BARR=mesh(BOX(.75,.2,.32),new THREE.MeshBasicMaterial({color:0xef4444,toneMapped:false}),-.42,2.92,-1.6,AMB,false);
+const BARB=mesh(BOX(.75,.2,.32),new THREE.MeshBasicMaterial({color:0x3b82f6,toneMapped:false}),.42,2.92,-1.6,AMB,false);
+
+/* ---- building ---- */
+const ARC=[];for(let i=0;i<=24;i++){const x=-26+60*i/24;ARC.push([x,22+5*Math.sin(Math.PI*i/24)])}
+const FOOT=[[-48,-34],[52,-34],[52,34],[34,34],...ARC.slice().reverse(),[-26,34],[-48,34]];
+{const g=new THREE.ExtrudeGeometry(shapeOf(FOOT),{depth:FY,bevelEnabled:false});g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,M(0xa9a295,.85));m.receiveShadow=true;m.castShadow=true;ST.add(m)}
+const ROOMS=[
+ {id:'ot',n:'Operation theatres',pts:rect(-48,-34,-24,-12),tex:'ot',lab:[-36,-31]},
+ {id:'icu',n:'ICU',pts:rect(-24,-34,6,-12),tex:'icu',lab:[-9,-31]},
+ {id:'step',n:'Step-down ward',pts:rect(6,-34,34,-12),tex:'step',lab:[20,-31]},
+ {id:'ward',n:'General ward',pts:rect(34,-34,52,34),tex:'ward',lab:[43,-31]},
+ {id:'cor',n:'',pts:rect(-48,-12,34,-7),tex:'cor'},
+ {id:'er',n:'Emergency',pts:rect(-48,-7,-26,34),tex:'er',lab:[-37,-4]},
+ {id:'rad',n:'Radiology',pts:rect(-26,-7,-4,10),tex:'rad',lab:[-15,-4.5]},
+ {id:'lab',n:'Lab and pharmacy',pts:rect(-4,-7,14,10),tex:'lab',lab:[5,-4.5]},
+ {id:'dis',n:'Discharge lounge',pts:rect(14,-7,34,10),tex:'dis',lab:[24,-4.5]},
+ {id:'atr',n:'Reception and waiting',pts:[[-26,10],[34,10],...ARC.slice().reverse()],tex:'atr',lab:[4,12]}];
+const R={};
+for(const r of ROOMS){
+  const fm=new THREE.MeshStandardMaterial({map:FT[r.tex],roughness:r.tex==='dis'?.6:.45,metalness:0,envMapIntensity:.3});
+  flat(r.pts,fm,FY+.005);
+  const xs=r.pts.map(p=>p[0]),zs=r.pts.map(p=>p[1]);
+  const hl=flat(r.pts,new THREE.MeshBasicMaterial({color:0xef4444,transparent:true,opacity:0,depthWrite:false,toneMapped:false}),FY+.03,scene);
+  R[r.id]={...r,hl,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
+}
+// wayfinding lines in the corridor and rugs
+flat(rect(-46,-9.75,33,-9.5),M(0x2563eb,.5),FY+.012);flat(rect(-46,-9.25,33,-9),M(0x16a34a,.5),FY+.012);flat(rect(-46,-8.75,-26,-8.5),M(0xdc2626,.5),FY+.012);
+flat(rect(-23.5,12.6,-8,19.6),M(0x35617a,1),FY+.012);flat(rect(16,12.6,31.5,19.6),M(0x35617a,1),FY+.012);flat(rect(16.5,-3,25.2,7),M(0x8a5a44,1),FY+.012);flat(rect(-46,23.6,-28.5,32),M(0x4b5d73,1),FY+.012);
+const WALLM=M(0xf4eee4,.9,0,{envMapIntensity:.35}),EXTW=M(0xe7d7c1,.85,0,{envMapIntensity:.35}),CAPM=M(0x3d4552,.7),SKIRT=M(0x93a7bc,.55);
+const WIN=new THREE.MeshPhysicalMaterial({color:0x8fc1e3,transparent:true,opacity:.5,roughness:.05,metalness:.1,envMapIntensity:1.3,depthWrite:false});
+const GLASS=new THREE.MeshPhysicalMaterial({color:0xbfe0ff,transparent:true,opacity:.24,roughness:.05,metalness:0,depthWrite:false});
+const CURT=new THREE.MeshStandardMaterial({color:0x9cc3e4,transparent:true,opacity:.6,roughness:.9,side:THREE.DoubleSide});
+function aoStrip(hz,c,a,L,side,t){const m=sm(PLANE(L,.9),AOM,0,FY+.014,0,ST,false);const off=(t/2+.45)*side;if(hz){m.position.set(c,FY+.014,a+off);m.rotation.y=side>0?0:Math.PI}else{m.position.set(a+off,FY+.014,c);m.rotation.y=side>0?Math.PI/2:-Math.PI/2}}
+function wall(x1,z1,x2,z2,h,gaps=[],o={}){
+  const t=o.t||.34,hz=z1===z2,a0=hz?Math.min(x1,x2):Math.min(z1,z2),a1=hz?Math.max(x1,x2):Math.max(z1,z2),fixed=hz?z1:x1;
+  let segs=[[a0,a1]];for(const[c,w]of gaps){const g0=c-w/2,g1=c+w/2;segs=segs.flatMap(([s,e])=>{if(g1<=s||g0>=e)return[[s,e]];const r=[];if(g0>s)r.push([s,g0]);if(g1<e)r.push([g1,e]);return r})}
+  const at=(geoL,y,hh,mat,c,cast=true,extra=0)=>sm(hz?BOX(geoL,hh,t+extra):BOX(t+extra,hh,geoL),mat,hz?c:fixed,FY+y,hz?fixed:c,ST,cast);
+  for(const[s,e]of segs){const L=e-s;if(L<.05)continue;const c=(s+e)/2;
+    if(o.win&&L>3){at(L+t,.55,1.1,EXTW,c);at(L+t,2.15+(h-2.15)/2,h-2.15,EXTW,c);at(L,1.62,1.04,WIN,c,false,-.18);
+      const n=Math.max(1,Math.round(L/2.6));for(let i=1;i<n;i++){const p=s+L*i/n;sm(hz?BOX(.1,1.04,t):BOX(t,1.04,.1),CAPM,hz?p:fixed,FY+1.62,hz?fixed:p,ST,false)}}
+    else at(L+t,h/2,h,o.win?EXTW:WALLM,c);
+    at(L+t+.02,h+.045,.09,CAPM,c,false,.04);
+    if(!o.noSkirt)at(L+t,.09,.18,SKIRT,c,false,.07);
+    if(o.ao!==false)for(const sd of o.side?[o.side]:[-1,1])aoStrip(hz,c,fixed,L,sd,t)}
+}
+const EH=2.9,IH=2.3;
+wall(-48,-34,52,-34,EH,[],{win:1,side:1});wall(52,-34,52,34,EH,[],{win:1,side:-1});wall(34,34,52,34,EH,[],{win:1,side:-1});wall(-48,34,-26,34,EH,[[-37,4]],{win:1,side:-1});wall(-48,-34,-48,34,EH,[[17,4]],{win:1,side:1});
+wall(-26,22,-26,34,EH,[],{win:1,side:-1});wall(34,22,34,34,EH,[],{win:1,side:1});
+wall(-48,-12,34,-12,IH,[[-36,3],[-9,4],[20,3.5]]);
+wall(-24,-34,-24,-12,IH);wall(6,-34,6,-12,IH);
+wall(-40,-34,-40,-17,IH);wall(-32,-34,-32,-17,IH);
+wall(-48,-7,34,-7,IH,[[-37,4],[-15,3],[5,3],[24,3]]);
+wall(-4,-7,-4,10,IH);wall(14,-7,14,10,IH);
+wall(-26,10,34,10,IH,[[5,3],[24,3]]);
+wall(34,-34,34,-12,IH);wall(34,-7,34,22,IH,[[0,3]]);
+wall(-26,-7,-26,22,IH,[[18,3]]);
+// curved glass facade with mullions, sliding doors and canopy
+for(let i=0;i<ARC.length-1;i++){const[a,b]=[ARC[i],ARC[i+1]];const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+  const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  sm(CYL(.09,.09,3.2,8),CAPM,a[0],FY+1.6,a[1]);
+  const top=sm(BOX(L+.05,.25,.4),CAPM,mx,FY+3.1,mz,ST,false);top.rotation.y=-ang;
+  const base=sm(BOX(L+.05,.3,.4),M(0x64748b,.5,.3),mx,FY+.15,mz,ST,false);base.rotation.y=-ang;
+  if(Math.abs(mx-4)<2.6)continue;
+  const g=sm(BOX(L,2.7,.08),WIN,mx,FY+1.6,mz,ST,false);g.rotation.y=-ang}
+sm(RB(8,.25,4.4,.1),M(0xf1f5f9,.5),4,FY+3.4,29.2);for(const x of [.6,7.4])sm(CYL(.12,.12,3.4,10),M(0x94a3b8,.3,.6),x,FY+1.7,31);
+// glass cubicles and curtains
+const glassP=(x,z0,z1)=>sm(BOX(.08,2,Math.abs(z1-z0)),GLASS,x,FY+1,(z0+z1)/2,ST,false);
+for(const x of [-16,-9,-2]){glassP(x,-34,-30.4);glassP(x,-12,-15.6);sm(BOX(.12,.08,3.6),CAPM,x,FY+2.04,-32.2,ST,false);sm(BOX(.12,.08,3.6),CAPM,x,FY+2.04,-13.8,ST,false)}
+const curtX=(x,z0,z1)=>sm(BOX(.05,1.9,Math.abs(z1-z0)),CURT,x,FY+.95,(z0+z1)/2,ST,false);
+const curtZ=(z,x0,x1)=>sm(BOX(Math.abs(x1-x0),1.9,.05),CURT,(x0+x1)/2,FY+.95,z,ST,false);
+for(const x of [12.75,19.25,25.75]){curtX(x,-34,-30.4);curtX(x,-12,-15.6)}
+for(const z of [2.5,9.5]){curtZ(z,-48,-44.6);curtZ(z,-29.4,-26)}
+for(const z of [-26,-19,7,14,21]){curtZ(z,34,37.6);curtZ(z,48.4,52)}
+
+/* ---- furniture ---- */
+const WHITE=M(0xf8fafc,.5),OFFW=M(0xe5e9ef,.55),MET=M(0xaeb8c4,.3,.7),DARK=M(0x1f2937,.35,.2),WOOD=M(0xb07d4f,.6),SCREEN=new THREE.MeshBasicMaterial({color:0x0e7490,toneMapped:false}),SCREEN2=new THREE.MeshBasicMaterial({color:0x14532d,toneMapped:false});
+function arcDesk(cx,cz,r1,r2,a0,a1,col=0xe9edf2){
+  const s=new THREE.Shape();s.absarc(0,0,r2,a0,a1,false);s.absarc(0,0,r1,a1,a0,true);s.closePath();
+  const g=G('ad'+[r1,r2,a0,a1].join('|'),()=>{const e=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false});e.rotateX(-Math.PI/2);return e});
+  const tg=G('adt'+[r1,r2,a0,a1].join('|'),()=>{const e=new THREE.ExtrudeGeometry(s,{depth:.06,bevelEnabled:false});e.rotateX(-Math.PI/2);return e});
+  sm(g,M(col,.5),cx,FY,cz);sm(tg,WOOD,cx,FY+1.0,cz,ST,false);blob(cx,cz,r2*2.6,r2*2.6);
+  const mid=(a0+a1)/2;for(const da of [-.4,0,.4]){const a=mid+da;const sc=sm(RB(.6,.4,.05,.02),DARK,cx+Math.cos(a)*(r1+.3),FY+1.3,cz-Math.sin(a)*(r1+.3),ST,false);sc.rotation.y=a+Math.PI/2}
+  for(const da of [-.25,.25]){const a=mid+da+Math.PI;sm(CYL(.25,.25,.08,12),DARK,cx+Math.cos(a)*(r1-.5),FY+.5,cz-Math.sin(a)*(r1-.5),ST,false);sm(RB(.5,.1,.5,.05),M(0x1f2937,.7),cx+Math.cos(a)*(r1-.5),FY+.6,cz-Math.sin(a)*(r1-.5))}
+}
+arcDesk(-9,-23,1.5,2.1,0,Math.PI*2-.9);arcDesk(19.5,-23,1.3,1.9,0,Math.PI*2-.9);arcDesk(43,-9.5,1.3,1.9,Math.PI*.15,Math.PI*1.85);arcDesk(-37,6,1.2,1.8,0,Math.PI*2-.9);
+arcDesk(4,14.5,2.2,2.9,Math.PI*1.1,Math.PI*1.9,0x0f766e);arcDesk(29,-3,1.1,1.7,Math.PI*.6,Math.PI*1.4);arcDesk(-37,21.5,1,1.6,Math.PI*1.15,Math.PI*1.85,0xe9edf2);
+function plant(x,z,s=1){const g=grp(x,z);sm(CYL(.36*s,.28*s,.62*s,14),M(0xd6d3cd,.6),0,.31*s,0,g);for(const[a,b,c,r]of [[0,1.05,0,.6],[.3,.9,.2,.42],[-.28,.95,-.2,.45],[0,1.45,.05,.4]])sm(SPH(1,14,10),LEAF[(a>0?1:0)],a*s,b*s,c*s,g).scale.setScalar(r*s);blob(0,0,1.6*s,1.6*s,g)}
+[[-24.5,12],[32.5,12],[-24.5,20.5],[32.5,20.5],[15.5,-5.5],[32.5,8],[-46.5,32.5],[-27.5,32.5],[50.5,32.5],[-2.5,8.5],[-46.5,-5.5],[50.5,-11],[4.6,-8],[-20,-8.2]].forEach(([x,z])=>plant(x,z,1));
+// atrium extras: vending, water cooler, cafe kiosk, info screen, benches by the glass
+function vending(x,z,rot,col){const g=grp(x,z,rot);sm(RB(1.1,2.2,.9,.06),M(col,.4,.2),0,1.1,0,g);sm(BOX(.8,1.5,.02),new THREE.MeshBasicMaterial({color:0xdbeafe,toneMapped:false}),-.08,1.25,.46,g,false);sm(BOX(.2,.6,.02),DARK,.38,1.2,.46,g,false);blob(0,0,1.6,1.4,g)}
+vending(-25.2,13.5,Math.PI/2,0xb91c1c);vending(-25.2,15,Math.PI/2,0x1d4ed8);
+{const g=grp(-25.3,16.6,Math.PI/2);sm(RB(.5,1,.5,.05),WHITE,0,.5,0,g);sm(CYL(.2,.2,.5,14),M(0x93c5fd,.1,0,{transparent:true,opacity:.8}),0,1.25,0,g)}
+{const g=grp(-4,11.4,0);sm(RB(5,1.05,1.1,.08),M(0x7c4a2d,.6),0,.53,0,g);sm(RB(5.1,.06,1.2,.03),M(0xe7e5e4,.3),0,1.08,0,g,false);sm(RB(.5,.45,.4,.05),DARK,-1.6,1.32,0,g);sm(BOX(3.4,.8,.05),M(0x1f2937,.4),0,2.1,-.6,g,false);sm(BOX(3.2,.65,.02),new THREE.MeshBasicMaterial({color:0xfde68a,toneMapped:false}),0,2.1,-.57,g,false);
+  for(const dx of [-1.6,0,1.6]){sm(CYL(.05,.05,.75,8),MET,dx,.38,1.1,g,false);sm(CYL(.26,.26,.08,14),M(0x0f766e,.6),dx,.8,1.1,g)}blob(0,.3,6,2.6,g)}
+{const g=grp(12,10.25,0);sm(BOX(3.2,1.8,.08),DARK,0,2,0,g,false);sm(BOX(3,1.6,.02),new THREE.MeshBasicMaterial({color:0x1e3a5f,toneMapped:false}),0,2,.05,g,false)}
+for(const[x,z,r]of [[-15,24.3,0],[23,24.3,0]]){const g=grp(x,z,r);sm(RB(3,.45,.7,.1),M(0x475569,.6),0,.45,0,g);sm(CYL(.06,.06,.45,8),MET,-1.2,.22,0,g,false);sm(CYL(.06,.06,.45,8),MET,1.2,.22,0,g,false)}
+// corridor props: wheelchairs, trolley, sanitiser stations
+function wheelchair(x,z,rot){const g=grp(x,z,rot);for(const sx of [-.33,.33]){const w=sm(G('wch',()=>new THREE.TorusGeometry(.32,.04,8,20)),DARK,sx,.34,0,g);w.rotation.y=Math.PI/2}sm(RB(.6,.08,.55,.03),M(0x1e3a8a,.7),0,.5,0,g);sm(RB(.6,.5,.06,.03),M(0x1e3a8a,.7),0,.78,-.27,g)}
+wheelchair(-44,18.6,0);wheelchair(-43,18.6,0);wheelchair(-30,-9.3,Math.PI/2);wheelchair(30.5,-3,0);
+{const g=grp(-20,-9.4,Math.PI/2);sm(RB(.7,.1,2,.04),WHITE,0,.8,0,g);sm(BOX(.6,.06,1.8),MET,0,.4,0,g);for(const[a,b]of [[-.28,-.85],[.28,-.85],[-.28,.85],[.28,.85]])sm(CYL(.03,.03,.8,6),MET,a,.4,b,g,false)}
+for(const x of [-30,-3,26])sm(RB(.3,.45,.2,.04),WHITE,x,FY+1.3,-11.7,ST,false);
+// emergency extras: crash cart, triage desk monitors
+sm(RB(.8,1,.6,.05),M(0xdc2626,.5),-34.6,FY+.5,1.5);sm(RB(.8,1,.6,.05),M(0xdc2626,.5),-34.6,FY+.5,11);
+// ICU extras: medicine cart and linen trolley
+sm(RB(.9,1,.6,.05),M(0x60a5fa,.5),-15,FY+.5,-23);sm(RB(.9,1,.6,.05),M(0x60a5fa,.5),16,FY+.5,-23.2);
+// radiology control desk, lab benches, fridges, pharmacy shelving
+{const g=grp(-5.2,1.5,Math.PI/2);sm(RB(4.2,.95,.9,.06),OFFW,0,.48,0,g);for(const dx of [-1.3,0,1.3]){sm(RB(.6,.42,.05,.02),DARK,dx,1.25,-.2,g,false)}blob(0,0,5,2,g)}
+sm(BOX(.06,1.8,5),GLASS,-6.1,FY+1.3,1.5,ST,false);
+{const g=grp(1,3.8,0);sm(RB(4.2,.95,.9,.06),OFFW,0,.48,0,g);for(const dx of [-1.3,0,1.2]){sm(CYL(.1,.14,.35,10),DARK,dx,1.13,0,g);sm(CYL(.04,.04,.25,6),DARK,dx,1.42,.05,g,false)}blob(0,0,5,2,g)}
+for(const z of [3,5])sm(RB(.9,2.1,.8,.06),WHITE,12.9,FY+1.05,z);
+{const g=grp(13.2,-3.3,-Math.PI/2);sm(RB(4.8,2.2,.6,.04),M(0xe2e8f0,.5),0,1.1,0,g);for(let i=0;i<18;i++)sm(BOX(.3,.22,.25),M([0x38bdf8,0xf472b6,0xfacc15,0x4ade80,0xf8fafc][i%5],.5),-2+(i%9)*.5,.6+Math.floor(i/9)*.8,.18,g,false)}
+// lounge TV and sofas
+{const g=grp(19,-6.75,0);sm(BOX(3,1.7,.08),DARK,0,1.9,0,g,false);sm(BOX(2.8,1.5,.02),new THREE.MeshBasicMaterial({color:0x1e40af,toneMapped:false}),0,1.9,.05,g,false)}
+// operating theatre wall units and scrub sinks
+for(const cx of [-44,-36,-28]){sm(RB(6.6,2.1,.55,.05),M(0xe2e8f0,.35,.2),cx,FY+1.05,-33.5);sm(BOX(6.2,1.2,.02),GLASS,cx,FY+1.3,-33.2,ST,false);sm(RB(2.4,.9,.6,.05),M(0xcbd5e1,.3,.6),cx,FY+.45,-17.6)}
+
+/* beds */
+const SC={free:0x22c55e,busy:0xef4444,na:0xf59e0b,broken:0x94a3b8};
+const pickables=[];
+const SKIN=[0x8d5524,0xc68642,0xe0ac69,0xa0663c,0x7a4a2a,0xb57b4f];
+const HAIR=[0x1f1a17,0x2b211b,0x3b2a20,0x111111,0x6b4f3a,0xcbd5e1];
+const BLANKET={er:0xc7d2fe,icu:0xe2ecf7,step:0x7fb6c9,ward:0x6fa3d6,ot:0x2f7f6e};
+function padMesh(w,d,parent,y=.02){const m=new THREE.Mesh(PLANE(w,d),new THREE.MeshBasicMaterial({map:PADT,color:0x22c55e,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2}));m.position.y=y;parent.add(m);return m}
+function makeBed(u,i,x,z,rot){
+  const g=grp(x,z,rot,scene),s=grp(x,z,rot,ST);
+  const pad=padMesh(1.95,3.15,g);blob(0,0,1.7,3,s);
+  for(const[a,b]of [[-.42,-.95],[.42,-.95],[-.42,.95],[.42,.95]]){sm(CYL(.035,.035,.42,6),MET,a,.21,b,s,false);sm(SPH(.06,8,6),DARK,a,.06,b,s,false)}
+  sm(BOX(1,.1,2.2),MET,0,.46,0,s);
+  sm(RB(1.1,.9,.09,.04),M(0xd4dde8,.45),0,.8,-1.12,s);sm(RB(1.1,.58,.09,.04),M(0xd4dde8,.45),0,.67,1.12,s);
+  sm(RB(.98,.2,2.08,.08),WHITE,0,.6,0,s);sm(RB(.68,.13,.4,.06),M(0xffffff,.7),0,.75,-.78,s);
+  for(const sx of [-.53,.53])sm(BOX(.04,.05,1),MET,sx,.84,-.3,s,false);
+  sm(RB(1.9,.5,.07,.03),M(0xdbe7f2,.45),0,1.35,-1.42,s,false);for(const[dx,c]of [[-.55,0x16a34a],[-.3,0xf8fafc],[-.05,0x2563eb],[.45,0xfacc15]])sm(BOX(.12,.12,.03),M(c,.4),dx,1.35,-1.37,s,false);
+  sm(RB(.5,.68,.48,.05),WHITE,-.95,.34,-.8,s);sm(RB(.52,.04,.5,.02),WOOD,-.95,.7,-.8,s,false);sm(CYL(.05,.05,.16,8),M(0x93c5fd,.2),-.95,.8,-.75,s,false);
+  if(u==='ward'||u==='step'){sm(RB(.5,.08,.48,.03),M(0x0f766e,.6),-1.05,.45,.55,s);sm(RB(.5,.45,.06,.03),M(0x0f766e,.6),-1.05,.7,.33,s);sm(CYL(.03,.03,.42,6),MET,-1.05,.21,.55,s,false)}
+  const light=mesh(BOX(.55,.07,.07),new THREE.MeshBasicMaterial({color:0x22c55e,toneMapped:false}),0,1.28,-1.12,g,false);
+  const pat=new THREE.Group();g.add(pat);
+  mesh(RB(.92,.22,1.5,.1),M(BLANKET[u],.85),0,.8,.28,pat);
+  mesh(SPH(.17,16,12),M(SKIN[(i*3+u.length)%SKIN.length],.6),0,.88,-.68,pat);mesh(SPH(.175,16,8),M(HAIR[(i+u.length)%5],.9),0,.92,-.75,pat,false);
+  let wear=null;
+  if(u==='icu'){sm(CYL(.035,.035,1.8,6),MET,.78,.9,-1.05,s);const mon=sm(RB(.58,.42,.08,.03),DARK,.78,1.78,-1.0,s);mon.rotation.y=-.5;const scr=sm(BOX(.48,.32,.01),SCREEN2,.76,1.78,-.955,s,false);scr.rotation.y=-.5;
+    sm(RB(.5,1.1,.45,.05),M(0xe2e8f0,.4),-.95,.55,.4,s);sm(BOX(.36,.25,.01),SCREEN,-.95,.92,.63,s,false)}
+  if(u!=='er'){sm(CYL(.02,.02,1.9,6),MET,.78,.95,u==='icu'?-.45:-.95,s,false);sm(RB(.18,.26,.08,.03),M(0xe0f2fe,.3,0,{transparent:true,opacity:.85}),.78,1.75,u==='icu'?-.45:-.95,s,false)}
+  if(u==='step')wear=mesh(SPH(.08,10,8),new THREE.MeshBasicMaterial({color:0x38bdf8,toneMapped:false}),.14,.93,-.25,pat,false);
+  pad.userData={kind:'bed',u,i};pickables.push(pad);
+  return {g,pad,light,pat,wear};
+}
+const BEDV={er:[],ot:[],icu:[],step:[],ward:[]};
+for(const z of [-1,6,13]){BEDV.er.push(makeBed('er',BEDV.er.length,-46.5,z,Math.PI/2));BEDV.er.push(makeBed('er',BEDV.er.length,-27.6,z,-Math.PI/2))}
+for(const x of [-19.5,-12.5,-5.5,1.5])BEDV.icu.push(makeBed('icu',BEDV.icu.length,x,-32.4,0));
+for(const x of [-19.5,-12.5,-5.5,1.5])BEDV.icu.push(makeBed('icu',BEDV.icu.length,x,-13.6,Math.PI));
+for(const x of [9.5,16,22.5,29])BEDV.step.push(makeBed('step',BEDV.step.length,x,-32.4,0));
+for(const x of [9.5,16,22.5,29])BEDV.step.push(makeBed('step',BEDV.step.length,x,-13.6,Math.PI));
+const WROWS=[-29.5,-22.5,-15.5,-3.5,3.5,10.5,17.5,24.5];
+for(const z of WROWS){BEDV.ward.push(makeBed('ward',BEDV.ward.length,35.6,z,Math.PI/2));BEDV.ward.push(makeBed('ward',BEDV.ward.length,50.4,z,-Math.PI/2))}
+/* operating theatres */
+[-44,-36,-28].forEach((cx,i)=>{
+  const g=grp(cx,-25,0,scene),s=grp(cx,-25,0);
+  const pad=padMesh(4.8,7.2,g);blob(0,0,3,4,s);
+  const met=M(0xb6c0cc,.25,.75);
+  sm(CYL(.32,.45,.75,18),met,0,.38,0,s);sm(RB(.78,.14,2.5,.05),M(0x334155,.5),0,.84,0,s);
+  const pat=new THREE.Group();g.add(pat);mesh(RB(1,.26,2,.1),M(0x2f7f6e,.9),0,1.02,.2,pat);mesh(SPH(.17,16,12),M(0xc68642,.6),0,1.04,-.98,pat);mesh(RB(1.3,.05,.9,.02),M(0x2f7f6e,.9),0,1.6,-.7,pat,false);
+  for(const sx of [-1,1]){sm(CYL(.05,.05,3.2,8),met,sx*2,1.6,-2.8,s);sm(BOX(1.6,.06,.06),met,sx*1.25,3.15,-2.8,s,false);sm(CYL(.6,.38,.24,22),M(0xe2e8f0,.25,.3),sx*.55,3.05,-2.35,s);
+    sm(CYL(.45,.45,.02,22),new THREE.MeshBasicMaterial({color:0xfff7d6,toneMapped:false}),sx*.55,2.92,-2.35,s,false)}
+  sm(RB(.85,1.6,.65,.06),M(0x64748b,.4,.3),-1.8,.8,-1.5,s);sm(BOX(.55,.38,.02),SCREEN,-1.8,1.32,-1.17,s,false);
+  sm(RB(1,.08,.65,.03),met,1.7,.96,1.3,s);sm(CYL(.03,.03,.9,6),met,1.7,.47,1.3,s,false);for(let k=0;k<4;k++)sm(BOX(.12,.04,.4),M(0x94a3b8,.3,.8),1.4+k*.2,1.02,1.3,s,false);
+  sm(RB(.6,1.3,.6,.05),M(0xcbd5e1,.4,.4),1.9,.65,-1.2,s);
+  const light=mesh(BOX(.01,.01,.01),new THREE.MeshBasicMaterial({visible:false}),0,0,0,g,false);
+  pad.userData={kind:'bed',u:'ot',i};pickables.push(pad);
+  BEDV.ot.push({g,pad,light,pat});
+});
+/* diagnostic machines */
+const MV=[];
+function machine(m,x,z){
+  const g=grp(x,z,0,scene),s=grp(x,z,0);const pad=padMesh(5.4,4.4,g);blob(0,0,4.4,3,s);
+  const W=M(0xf8fafc,.3,.05),Gm=M(0x94a3b8,.35,.5),D=DARK;
+  if(m.name==='MRI'){sm(RB(2.5,2.6,2.3,.38),W,-1,1.3,0,s);const bore=sm(CYL(.66,.66,.06,36),D,.17,1.22,0,s,false);bore.rotation.z=Math.PI/2;const ring=sm(G('mrr',()=>new THREE.TorusGeometry(.72,.07,8,36)),M(0x0ea5e9,.4),.2,1.22,0,s,false);ring.rotation.y=Math.PI/2;sm(RB(2.7,.18,.72,.07),W,1.3,.86,0,s);sm(RB(1.9,.72,.52,.08),Gm,1.35,.36,0,s)}
+  else if(m.name==='CT scanner'){const t=sm(G('ct',()=>new THREE.TorusGeometry(1.08,.4,18,44)),W,-.6,1.48,0,s);t.rotation.y=Math.PI/2;const ring=sm(G('ctr',()=>new THREE.TorusGeometry(1.1,.05,8,44)),M(0x0ea5e9,.4),-.18,1.48,0,s,false);ring.rotation.y=Math.PI/2;sm(RB(.55,1.05,2.5,.15),W,-.6,.52,0,s);sm(RB(2.5,.15,.62,.05),W,.95,.97,0,s);sm(RB(1.45,.78,.46,.08),Gm,1.05,.4,0,s)}
+  else if(m.name==='X-ray'){sm(RB(2.3,.78,.95,.08),W,0,.4,0,s);sm(CYL(.13,.13,3,12),Gm,-1.45,1.5,-.65,s);sm(RB(1.7,.13,.13,.04),Gm,-.6,2.95,-.65,s);sm(RB(.62,.48,.58,.08),W,.15,2.62,-.42,s);sm(RB(.12,1.45,1.05,.04),W,1.85,1.3,-.85,s)}
+  else if(m.name==='Ultrasound'){sm(RB(2.1,.62,.9,.1),M(0x94b6d8,.7),.3,.62,0,s);sm(RB(.62,.95,.52,.08),W,-1.25,.48,.45,s);const sc=sm(RB(.62,.44,.05,.03),D,-1.25,1.35,.45,s);sc.rotation.x=-.3}
+  else if(m.name==='Blood analyser'){sm(RB(2.5,1.25,.95,.08),W,0,.62,0,s);sm(BOX(.95,.48,.02),SCREEN,.5,.88,.48,s,false);sm(RB(1.25,.95,.82,.08),Gm,-1.25,.48,1.25,s)}
+  else{sm(RB(3.1,2.3,1.35,.1),M(0xe2e8f0,.2,.1,{transparent:true,opacity:.92}),0,1.15,0,s);for(let r=0;r<4;r++)sm(BOX(2.8,.03,1.05),Gm,0,.4+r*.52,0,s,false);for(let k=0;k<14;k++)sm(BOX(.26,.2,.2),M([0x38bdf8,0xf472b6,0xfacc15,0x4ade80][k%4],.5),-1.15+(k%7)*.38,.53+Math.floor(k/7)*1.04,.2,s,false)}
+  pad.userData={kind:'mach',id:m.id};pickables.push(pad);
+  MV[m.id]={g,pad};
+}
+const MPOS=[[-19.5,-2.5],[-9.5,-2.5],[-19.5,5],[-9.5,5],[0.5,-2.5],[8.5,-2.5]];
+live.s.machines.forEach((m,i)=>machine(m,MPOS[i][0],MPOS[i][1]));
+sm(RB(6,1.05,1.2,.1),M(0xe8edf3,.5),5,FY+.52,8.4);
+{const g=grp(-2.6,-5.6,0);sm(RB(1.1,2.4,.9,.05),DARK,0,1.2,0,g);for(let i=0;i<6;i++)sm(BOX(.8,.04,.02),new THREE.MeshBasicMaterial({color:0x22d3ee,toneMapped:false}),0,.5+i*.32,.46,g,false)}
+/* seats */
+const SEATS={triage:[],atr:[],lounge:[]};
+function chair(x,z,rot,col,list){const g=grp(x,z,rot);
+  sm(RB(.62,.12,.56,.05),M(col,.7),0,.45,0,g,false);sm(RB(.62,.58,.09,.05),M(col,.7),0,.76,-.27,g,false);sm(BOX(.05,.4,.4),MET,-.28,.22,0,g,false);sm(BOX(.05,.4,.4),MET,.28,.22,0,g,false);
+  list.push({x,z,rot})}
+for(const z of [25,28,31])for(let x=-45;x<=-29.5;x+=1.4)chair(x,z,Math.PI,0x475569,SEATS.triage);
+for(const z of [13.5,16,18.5])for(let x=-22.5;x<=-9;x+=1.5)chair(x,z,Math.PI,0x2f5f80,SEATS.atr);
+for(const z of [13.5,16,18.5])for(let x=17;x<=31;x+=1.5)chair(x,z,Math.PI,0x2f5f80,SEATS.atr);
+function sofa(x,z,rot){const g=grp(x,z,rot);sm(RB(2.7,.46,.95,.14),M(0x3f6b5c,.85),0,.32,0,g);sm(RB(2.7,.62,.24,.1),M(0x3f6b5c,.85),0,.72,-.4,g);for(const dx of [-1.38,1.38])sm(RB(.22,.55,.95,.08),M(0x355a4d,.85),dx,.45,0,g);blob(0,0,3.4,1.8,g);
+  for(const dx of [-.8,0,.8])SEATS.lounge.push({x:x+Math.cos(rot)*dx,z:z-Math.sin(rot)*dx,rot,sofa:true})}
+sofa(18,-1,0);sofa(18,5,Math.PI);sofa(23.5,-1,0);sofa(23.5,5,Math.PI);
+sm(RB(1.4,.4,2.6,.1),WOOD,20.75,FY+.2,2);sm(RB(1.4,.4,2.6,.1),WOOD,20.75,FY+.2,2);
+
+/* people */
+function person(top,bottom,skin,hair){
+  const g=new THREE.Group();const hips=new THREE.Group();hips.position.y=.86;g.add(hips);
+  const leg=G('leg',()=>{const c=new THREE.CylinderGeometry(.095,.075,.84,10);c.translate(0,-.42,0);return c});
+  const lL=new THREE.Mesh(leg,M(bottom,.8));lL.position.x=-.11;const lR=new THREE.Mesh(leg,M(bottom,.8));lR.position.x=.11;hips.add(lL,lR);
+  const torso=new THREE.Mesh(G('tor',()=>new THREE.CapsuleGeometry(.26,.42,4,14)),M(top,.75));torso.position.y=1.24;torso.castShadow=true;g.add(torso);
+  const arm=G('arm',()=>{const c=new THREE.CapsuleGeometry(.075,.5,3,8);c.translate(0,-.3,0);return c});
+  const aL=new THREE.Mesh(arm,M(top,.75));aL.position.set(-.33,1.5,0);const aR=new THREE.Mesh(arm,M(top,.75));aR.position.set(.33,1.5,0);g.add(aL,aR);
+  const head=new THREE.Mesh(SPH(.2,18,14),M(skin,.6));head.position.y=1.9;head.castShadow=true;g.add(head);
+  const hr=new THREE.Mesh(G('hair',()=>new THREE.SphereGeometry(.21,18,8,0,Math.PI*2,0,Math.PI/2.1)),M(hair,.9));hr.position.y=1.93;hr.rotation.x=-.25;g.add(hr);
+  g.userData={lL,lR,aL,aR,torso};return g}
+const ROLE={doctor:[0xf8fafc,0x1e3a5f],nurse:[0x0f9488,0x0f766e],tech:[0x7c3aed,0x4c1d95]};
+const RING=G('ring',()=>{const r=new THREE.RingGeometry(.45,.64,32);r.rotateX(-Math.PI/2);return r});
+const ZONE={er:[-44,-30,-5,17],ot:[-46,-26,-31,-17],icu:[-22,4,-29,-17],step:[8,32,-29,-17],ward:[38,48,-30,30],rad:[-25,-7,-6,9],lab:[-3,12,-6,6]};
+const STV=[];
+for(const f of live.s.staff){
+  const[t,b]=ROLE[f.role];const g=person(t,b,SKIN[f.id%SKIN.length],HAIR[f.id%HAIR.length]);
+  const ring=new THREE.Mesh(RING,new THREE.MeshBasicMaterial({color:0x22c55e,toneMapped:false,transparent:true,opacity:.95,depthWrite:false}));ring.position.y=.03;g.add(ring);
+  if(f.role==='doctor'){const st=new THREE.Mesh(G('steth',()=>new THREE.TorusGeometry(.17,.025,6,16,Math.PI)),M(0x1f2937,.4));st.position.set(0,1.42,.2);st.rotation.set(0,0,Math.PI);g.add(st)}
+  const z=ZONE[f.dept];g.position.set(z[0]+Math.random()*(z[1]-z[0]),FY,z[2]+Math.random()*(z[3]-z[2]));
+  if(f.oncall){g.position.set(-37,FY,40);g.visible=false}
+  scene.add(g);g.userData.torso.userData={kind:'staff',id:f.id};pickables.push(g.userData.torso);
+  STV[f.id]={g,ring,tx:g.position.x,tz:g.position.z,next:0,ph:Math.random()*6};
+}
+const POOL=[];
+const VCOL=[0x64748b,0x9a3412,0x1d4ed8,0x7c2d12,0x334155,0xbe185d,0x166534,0xa16207];
+for(let i=0;i<56;i++){const g=person(0x9cc3e6,[0x1e293b,0x475569,0x78350f,0x1e3a8a][i%4],SKIN[i%SKIN.length],HAIR[i%HAIR.length]);g.visible=false;const u=g.userData;u.lL.rotation.x=u.lR.rotation.x=-1.45;u.aL.rotation.x=u.aR.rotation.x=-.5;scene.add(g);POOL.push(g)}
+
+/* merge all static geometry into a few draw calls */
+(function bake(root){
+  root.updateMatrixWorld(true);const B=new Map();
+  root.traverse(o=>{if(!o.isMesh)return;const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone());g.applyMatrix4(o.matrixWorld);
+    for(const k of Object.keys(g.attributes))if(k!=='position'&&k!=='normal'&&k!=='uv')g.deleteAttribute(k);
+    if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*2),2));
+    if(!g.attributes.normal)g.computeVertexNormals();
+    g.clearGroups();const key=o.material.uuid+'|'+o.castShadow;if(!B.has(key))B.set(key,{m:o.material,c:o.castShadow,gs:[]});B.get(key).gs.push(g)});
+  scene.remove(root);
+  for(const b of B.values()){const geo=THREE.BufferGeometryUtils.mergeBufferGeometries(b.gs,false);const m=new THREE.Mesh(geo,b.m);m.castShadow=b.c;m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m)}
+})(ST);
+
+
+/* crowd heat and bottleneck */
+const HEAT={};
+for(const[id,x,z]of [['triage',-37,28],['atr',4,16.5],['lounge',21,2]]){const m=new THREE.Mesh(G('hp',()=>{const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);return g}),new THREE.MeshBasicMaterial({map:GLOW,color:0xf59e0b,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));m.position.set(x,FY+.04,z);scene.add(m);HEAT[id]=m}
+
+/* camera framing */
+const TGT=new THREE.Vector3(2,0,0),BBP=[],fv=new THREE.Vector3();
+for(const[x,z]of [[-48,-34],[52,-34],[52,34],[-48,34],[4,28]])for(const y of [0,2.7])BBP.push(new THREE.Vector3(x,y,z));
+function fitView(mode){
+  const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;cam.aspect=w/h;cam.updateProjectionMatrix();
+  const portrait=cam.aspect<.95;
+  const dir=mode==='top'?new THREE.Vector3(portrait?1:0,1.6,portrait?0:.03).normalize():portrait?new THREE.Vector3(1,1.05,.3).normalize():new THREE.Vector3(.26,.88,1).normalize();
+  let lo=20,hi=900;
+  for(let i=0;i<32;i++){const d=(lo+hi)/2;cam.position.copy(TGT).addScaledVector(dir,d);cam.lookAt(TGT);cam.updateMatrixWorld();let ok=true;
+    for(const p of BBP){fv.copy(p).project(cam);if(Math.abs(fv.x)>.97||fv.y>.84||fv.y<-.96){ok=false;break}}if(ok)hi=d;else lo=d}
+  cam.position.copy(TGT).addScaledVector(dir,hi);ctr.target.copy(TGT);ctr.maxDistance=Math.max(ctr.maxDistance===900?0:ctr.maxDistance,hi*1.15);if(mode!=='top')ctr.maxDistance=hi*1.15;ctr.update();
+}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!userMoved)fitView()}
+new ResizeObserver(resize).observe(stage);resize();
+$('vReset').onclick=()=>{userMoved=false;fitView()};$('vTop').onclick=()=>{userMoved=true;fitView('top')};
+
+/* =========================================================
+   4. State to visuals
+   ========================================================= */
+function bedStatus(b,p){if(b.status==='broken')return 'broken';if(b.status==='clean')return 'na';if(b.status==='free')return 'free';if(!p)return 'busy';if(p.blocked||p.stage==='paper'||p.stage==='erdis')return 'na';return 'busy'}
+function paint(mat,st,t){if(st==='broken'){const f=(Math.sin(t*6)+1)/2;mat.color.setHex(0x475569).lerp(new THREE.Color(0xe2e8f0),f)}else mat.color.setHex(SC[st])}
+function sync(t){
+  const s=live.s,P=pMap();
+  for(const u of UNITS)s.beds[u].forEach((b,i)=>{const v=BEDV[u][i],p=b.pid!=null?P.get(b.pid):null,st=bedStatus(b,p);
+    paint(v.pad.material,st,t);paint(v.light.material,st,t);v.pat.visible=!!p;v.pad.visible=VIEW!=='eis';v.light.visible=VIEW!=='eis'&&u!=='ot';
+    if(p&&s.t<p.alertUntil){const f=(Math.sin(t*10)+1)/2;v.pad.material.color.setHex(0xef4444).lerp(new THREE.Color(0xffffff),f*.6)}});
+  s.machines.forEach(m=>{paint(MV[m.id].pad.material,m.status==='broken'?'broken':m.status==='busy'?'busy':'free',t);MV[m.id].pad.visible=VIEW!=='eis'});
+  for(const f of s.staff){const v=STV[f.id];v.g.visible=f.active||v.leaving;v.ring.visible=VIEW!=='eis';v.ring.material.color.setHex(f.busy?0xef4444:0x22c55e)}
+  // seated people
+  let k=0;const seat=(list,arr,col)=>{arr.forEach((p,j)=>{if(j>=list.length||k>=POOL.length)return;const se=list[j],g=POOL[k++];g.visible=true;g.position.set(se.x,FY-.38+(se.sofa?-.04:0),se.z);g.rotation.y=se.rot;g.userData.torso.material=M(col(p),.75)})};
+  const wait=s.patients.filter(p=>p.stage==='wait'),pre=s.patients.filter(p=>p.stage==='preop'),lv=s.patients.filter(p=>p.stage==='leave');
+  seat(SEATS.triage,wait,()=>0x9cc3e6);
+  const inpat=s.patients.filter(p=>p.unit).length,vis=Math.min(SEATS.atr.length-pre.length,Math.round(6+inpat*.18));
+  const atr=[...pre.map(p=>({pre:1,id:p.id})),...Array.from({length:Math.max(0,vis)},(_,i)=>({vis:i}))];
+  seat(SEATS.atr.map((x,i)=>SEATS.atr[(i*7)%SEATS.atr.length]),atr,a=>a.pre?0xa7d7b8:VCOL[a.vis%VCOL.length]);
+  seat(SEATS.lounge,lv,()=>0xd8e6f3);
+  for(;k<POOL.length;k++)POOL[k].visible=false;
+  const lvl={triage:wait.length,atr:pre.length+vis,lounge:lv.length};
+  const sz={triage:[12,16],atr:[20,26],lounge:[8,12]};
+  for(const id in HEAT){const c=lvl[id],h=HEAT[id];const n=id==='atr'?Math.max(0,c-10)/2:c;h.material.opacity=Math.min(.55,n*.08);h.material.color.setHex(n>5?0xef4444:n>2?0xf97316:0xfacc15);h.scale.set(sz[id][0]*(1+Math.min(n,8)*.06),1,sz[id][1]*(1+Math.min(n,8)*.06))}
+  const flash=Date.now()-lastAmb<25000;BARR.material.color.setHex(flash&&Math.sin(t*14)>0?0xef4444:0x3f1d1d);BARB.material.color.setHex(flash&&Math.sin(t*14)<=0?0x3b82f6:0x1e2a4a);
+}
+let lastAmb=Date.now();
+function bedSide(u,i,off=1.05){const g=BEDV[u][i].g,r=g.rotation.y;return[g.position.x+Math.cos(r)*off,g.position.z-Math.sin(r)*off]}
+function moveStaff(dt,t){
+  const s=live.s;
+  for(const f of s.staff){const v=STV[f.id];if(!v.g.visible)continue;const z=ZONE[f.dept];
+    if(t>v.next){v.next=t+3+Math.random()*5;
+      if(f.oncall&&!f.active){v.tx=-37;v.tz=40;v.leaving=true}
+      else if(f.dept==='ot'){const ti=f.id%3,ox=-44+ti*8;const busy=s.beds.ot[ti].status==='occ';const spots=[[-1,-.2],[1,-.2],[1,1],[-1,1.2],[0,1.8]];const sp=spots[(f.id+(busy?0:2))%spots.length];v.tx=ox+(busy?sp[0]:sp[0]*1.4+(f.id%2?1.5:-1.5));v.tz=-25+(busy?sp[1]:sp[1]+3)}
+      else{const occ=f.busy&&BEDV[f.dept]?s.beds[f.dept].map((b,i)=>b.status==='occ'?i:-1).filter(i=>i>=0):[];
+        if(occ.length){const[bx,bz]=bedSide(f.dept,occ[Math.floor(Math.random()*occ.length)]);v.tx=bx;v.tz=bz}
+        else{v.tx=z[0]+Math.random()*(z[1]-z[0]);v.tz=z[2]+Math.random()*(z[3]-z[2])}}}
+    const p=v.g.position,dx=v.tx-p.x,dz=v.tz-p.z,d=Math.hypot(dx,dz);
+    if(d>.08){const sp=Math.min(d,dt*(f.busy?1.6:1.1));p.x+=dx/d*sp;p.z+=dz/d*sp;v.g.rotation.y=Math.atan2(dx,dz);v.ph+=dt*8;const a=Math.sin(v.ph)*.45,u=v.g.userData;u.lL.rotation.x=a;u.lR.rotation.x=-a;u.aL.rotation.x=-a*.7;u.aR.rotation.x=a*.7}
+    else{const u=v.g.userData;u.lL.rotation.x*=.85;u.lR.rotation.x*=.85;u.aL.rotation.x*=.85;u.aR.rotation.x*=.85;if(v.leaving&&!f.active){v.g.visible=false;v.leaving=false}}}
+}
+
+/* =========================================================
+   5. Analysis, alerts, activity log
+   ========================================================= */
+function analyse(){
+  const s=live.s,want={er:0,ot:0,icu:0,step:0,ward:0},P=pMap();
+  for(const p of s.patients){if(p.stage==='wait')want.er++;if(p.blocked){const n=STAGE_UNIT[p.route[p.ri+1]];if(n)want[n]++}}
+  let worst=null;for(const u of UNITS)if(want[u]>=2&&(!worst||want[u]>want[worst]))worst=u;
+  let cause='';
+  if(worst){let u=worst;
+    for(let g=0;g<4&&u;g++){const ps=s.beds[u].map(b=>P.get(b.pid)).filter(Boolean);const paper=ps.filter(p=>p.stage==='paper').length,held=ps.filter(p=>p.blocked).length;
+      if(paper>=2){cause=`${paper} ${UNAME[u]} beds are held by patients who are fit to go home but waiting for discharge paperwork.`;break}
+      if(held>=2&&NEXT_UNIT[u]){cause=`${held} ${UNAME[u]} beds are held by patients waiting to move to the ${UNAME[NEXT_UNIT[u]]}.`;u=NEXT_UNIT[u];continue}break}
+    if(!cause)cause=worst==='er'?'More patients are arriving than emergency beds can absorb.':'Beds in this unit are turning over slowly.'}
+  return {want,worst,cause};
+}
+const SEV={critical:0,warning:1,info:2};
+const ALERTS=[],AQ=[],COOL={};let lastAlert=0,aid=0;
+function raise(sev,title,detail,key,cool=180000,v=['eis','dss','tps']){
+  const now=Date.now();if(key&&COOL[key]&&now-COOL[key]<cool)return;if(key)COOL[key]=now;
+  AQ.push({sev,title,detail,key,v});AQ.sort((a,b)=>SEV[a.sev]-SEV[b.sev]);
+  while(AQ.length>3){const d=AQ.pop();logAct(d.title+'. '+d.detail)}
+}
+function pumpAlerts(){if(!AQ.length)return;const now=Date.now(),gap=AQ[0].sev==='critical'?30000:55000;if(lastAlert&&now-lastAlert<gap)return;
+  const a=AQ.shift();a.time=new Date();a.id=++aid;ALERTS.unshift(a);if(ALERTS.length>12)ALERTS.pop();lastAlert=now;if(a.v.includes(VIEW))toast(a);renderAlerts()}
+const SEVC={critical:'#e5534b',warning:'#d4a72c',info:'#7d9bbf'};
+function renderAlerts(){
+  const act=ALERTS.filter(a=>!a.ack&&a.v.includes(VIEW)).length;$('alCount').textContent=act?act+' active':'';$('alCount').style.display=act?'':'none';
+  const F=ALERTS.filter(a=>a.v.includes(VIEW));const list=[...F.filter(a=>!a.ack),...F.filter(a=>a.ack)].slice(0,VIEW==='eis'?3:5);
+  $('alerts').innerHTML=list.length?list.map(a=>`<div class="al ${a.ack?'ack':''}"><span class="bar" style="background:${SEVC[a.sev]}"></span><div><b>${esc(a.title)}</b><p>${esc(a.detail)}</p>${a.ack?'':`<button class="ackb" data-ack="${a.id}">Acknowledge</button>`}</div><time>${hm(a.time)}</time></div>`).join(''):'<div class="empty">No active alerts.</div>';
+}
+$('alerts').addEventListener('click',e=>{const b=e.target.closest('[data-ack]');if(!b)return;const a=ALERTS.find(x=>x.id==b.dataset.ack);if(a){a.ack=true;logAct('Alert acknowledged: '+a.title);renderAlerts()}});
+let toastT=0;function toast(a){const el=$('toast');el.style.borderLeftColor=SEVC[a.sev];el.innerHTML=`<b>${esc(a.title)}</b>${esc(a.detail)}`;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),7000)}
+const LOG=[];
+function logAct(txt){LOG.unshift({t:new Date(),txt});if(LOG.length>120)LOG.pop()}
+function renderLog(){$('log').innerHTML=LOG.slice(0,80).map(l=>`<div><time>${hm(l.t)}</time>${esc(l.txt)}</div>`).join('')}
+
+/* =========================================================
+   6. AI agent (runs on its own)
+   ========================================================= */
+const AG={tasks:new Map(),recent:[],st:{drafted:0,family:0,transfers:0,reroutes:0},fitHome:[],manualFit:[]};
+const AGC={doc:['#0f766e','Docs'],ok:['#15803d','Signed'],move:['#1d4ed8','Transfer'],route:['#a16207','Reroute'],page:['#9333ea','Paged'],plan:['#0e7490','Plan']};
+function agentAct(kind,txt){AG.recent.unshift({kind,txt,t:new Date()});if(AG.recent.length>20)AG.recent.pop();logAct('AI agent: '+txt);renderRecent()}
+const docFor=p=>{const d=live.s.staff.filter(f=>f.role==='doctor'&&f.dept===(p.unit||'ward'));return(d[p.id%Math.max(1,d.length)]||{name:'Dr Rao'}).name};
+let lastTransferCheck=0,lastPage=0;
+function agentTick(now){
+  const s=live.s;if(!AI)return;
+  for(const p of s.patients)if(p.stage==='paper'&&!AG.tasks.has(p.id)){AG.tasks.set(p.id,{pid:p.id,phase:'drafting',start:now,draft:7000+Math.random()*7000})}
+  for(const[id,tk]of AG.tasks){const p=s.patients.find(q=>q.id===id);if(!p||p.stage!=='paper'){AG.tasks.delete(id);continue}
+    if(tk.phase==='drafting'&&now-tk.start>tk.draft){tk.phase='review';tk.docs=makeDocs(p);tk.signAt=now+22000+Math.random()*38000;tk.reviewStart=now;AG.st.drafted++;
+      agentAct('doc',`Drafted discharge summary and ${p.insurer} claim for ${p.name}. Sent to ${docFor(p)} for sign-off.`)}
+    else if(tk.phase==='review'&&now>=tk.signAt)signOff(id,'auto')}
+  if(now-lastTransferCheck>18000){lastTransferCheck=now;
+    for(const u of ['icu','step']){const nx=NEXT_UNIT[u];const occ=s.beds[u].filter(b=>b.status==='occ').length;const waiting=s.patients.some(p=>p.blocked&&STAGE_UNIT[p.route[p.ri+1]]===u);
+      if(occ<CAP[u]-1&&!waiting)continue;if(!s.beds[nx].some(b=>b.status==='free'))continue;
+      const c=s.patients.filter(p=>p.unit===u&&!p.blocked&&!p.recommended&&p.timer>0&&p.timer<.4*p.plan).sort((a,b)=>a.timer-b.timer)[0];
+      if(c){c.recommended=true;FREED+=c.timer/60;mark('p',c.id,'Moved early: stable on monitoring',15000);c.timer=0;AG.st.transfers++;agentAct('move',`${c.name} stable for ${dur(s.t-c.stageStart)} on continuous monitoring. Recommended move from ${UNAME[u]} to ${UNAME[nx]}; ${docFor(c)} accepted.`);break}}}
+  const w=s.patients.filter(p=>p.stage==='wait').length,oc=s.staff.find(f=>f.oncall);
+  if(w>=4&&!oc.active&&now-lastPage>120000){lastPage=now;oc.active=true;oc.offAt=s.t+300;oc.until=0;const v=STV[oc.id];v.g.position.set(-37,FY,40);v.next=0;v.leaving=false;
+    mark('s',oc.id,'Paged by AI agent',20000);agentAct('page',`Emergency queue at ${w} patients. Paged on-call ${oc.name}; arriving now.`)}
+}
+function signOff(id,how){const s=live.s,p=s.patients.find(q=>q.id===id);if(!p||p.stage!=='paper')return;
+  const mins=s.t-p.stageStart;if(AI)FREED+=Math.max(0,270-mins)/60;p.timer=0;AG.tasks.delete(id);(AI?AG.fitHome:AG.manualFit).push(mins);
+  AG.st.family++;agentAct('ok',`${docFor(p)} signed ${p.name}'s discharge ${how==='auto'?'on the ward tablet':'from the command centre'} after ${dur(mins)}. Family told on WhatsApp; bed sent for cleaning.`)}
+function makeDocs(p){
+  const s=live.s,i=p.info,h=(a,b)=>p.hist[a]!=null?Math.max(1,Math.round(((p.hist[b]??s.t)-p.hist[a])/60)):null;
+  const icu=h('icu','step'),st=h('step','ward'),wd=h('ward','paper');
+  const course=[icu?`ICU stay about ${icu} h`:'',st?`step-down stay about ${st} h on continuous wearable monitoring (${p.alerts?p.alerts+' oxygen alert(s), resolved by nursing team':'no critical alerts'})`:'',wd?`ward stay about ${wd} h`:''].filter(Boolean).join('; ');
+  const ad=atSim(p.admit),fn=p.name.split(' ')[0],days=Math.max(1,Math.round((s.t-p.admit)/1440));
+  const dstr=d=>d.getDate()+' '+d.toLocaleString('en-GB',{month:'short'})+' '+d.getFullYear()+', '+hm(d);
+  return{
+  sum:`DISCHARGE SUMMARY
+Patient: ${p.name}, ${p.age} ${p.sex==='M'?'Male':'Female'}     UHID: SHH-${String(p.id+40210).padStart(6,'0')}
+Admitted: ${dstr(ad)}     Discharge: ${dstr(new Date())}
+Consultant: ${docFor(p)}
+
+Diagnosis: ${i.dx}
+Procedure / treatment: ${i.proc||'Medical management'}
+Hospital course: ${course||'Uneventful stay'}. Recovery satisfactory.
+Vitals at discharge: HR ${Math.min(p.vit.hr,92)}/min, SpO2 ${Math.max(p.vit.spo2,96)}%, RR ${p.vit.rr}/min
+
+Medicines:
+${(i.meds||['As advised']).map(m=>'  - '+m).join('\n')}
+
+Follow-up: OPD review in 7 days; dressing check in 5 days.
+Return to emergency if: chest pain, breathlessness, fever, bleeding or wound discharge.`,
+  ins:`FINAL CLAIM
+Payer: ${p.insurer}
+Beneficiary: ${p.name}, ${p.age}${p.sex}
+Treatment package: ${i.pkg||'General medicine: inpatient care'}
+Length of stay: ${days} day(s)
+Attached: discharge summary, procedure notes, investigation reports, itemised bill
+Claim amount: Rs ${((i.amt||45000)+days*3500).toLocaleString('en-IN')}
+
+Pre-submission checks
+  [ok] Package matches the procedure performed
+  [ok] Admission and discharge dates consistent
+  [ok] All investigation reports attached
+  [  ] Treating doctor's signature`,
+  en:`Namaste! Update from Sanjeevani Heart Hospital about ${fn}:
+
+${fn} is recovering well and is ready to go home today. The doctor is signing the discharge papers now.
+
+Please come to the Discharge Lounge, ground floor, within the next hour, and bring ${fn}'s ID and insurance card.`,
+  hi:`नमस्ते! संजीवनी हार्ट हॉस्पिटल से ${fn} के बारे में जानकारी:
+
+${fn} की हालत अच्छी है और आज घर जा सकते हैं। डॉक्टर अभी डिस्चार्ज के कागज़ पर साइन कर रहे हैं।
+
+कृपया अगले एक घंटे में ग्राउंड फ्लोर के डिस्चार्ज लाउंज में आएँ और ${fn} का आईडी और बीमा कार्ड साथ लाएँ।`};
+}
+function handleEvents(){
+  for(const e of live.ev){
+    if(e.type==='vital'){raise('critical',`Oxygen drop: ${e.p.name}, step-down bed ${e.p.bed+1}`,`SpO2 ${e.p.vit.spo2}%, heart rate ${e.p.vit.hr}. Wearable alert processed on the ward edge device in 0.3 s; nurse paged.`,'v'+e.p.id,60000,['tps'])}
+    else if(e.type==='broken'){const m=e.mc;const q=Math.floor(live.s.scanQ);
+      raise('warning',`${m.name} out of service`,`Fault reported automatically. Expected back at ${hm(atSim(m.until))}.`,'m'+m.id,120000,['dss','tps']);
+      if(AI){AG.st.reroutes++;agentAct('route',`${m.name} down: service ticket SR-${4100+aid} raised with vendor${m.room==='rad'?`; ${q} queued scans rerouted to the other scanners`:'; samples rerouted to backup analyser'}.`)}}
+    else if(e.type==='bedbroken'){logAct(`${UNAME[e.u]} bed ${e.i+1} out of service, maintenance ticket raised.`);if(AI)agentAct('route',`${UNAME[e.u]} bed ${e.i+1} reported faulty; removed from bed allocation and maintenance booked.`)}
+    else if(e.type==='fixed')logAct(`${e.what} back in service.`);
+    else if(e.type==='arrive'){lastAmb=Date.now();logAct(`New emergency arrival: ${e.p.name}, ${e.p.age}${e.p.sex}, ${e.p.info.dx.toLowerCase()}.`)}
+    else if(e.type==='offcall'){STV[e.f.id].leaving=true;STV[e.f.id].next=0}if(e.type==='offcall')logAct(`On-call ${e.f.name} stood down; emergency queue back to normal.`);
+    else if(e.type==='move'){const fn=e.p.name.split(' ')[0];
+      const msg={ot:'has gone into surgery',icu:'is out of surgery and settled in the ICU',step:'has moved from ICU to the step-down ward',ward:'has moved to the general ward',leave:'is discharged and waiting in the discharge lounge'}[e.to];
+      if(msg&&AI){AG.st.family++;logAct(`AI agent: WhatsApp to ${fn}'s family: "${fn} ${msg}."`)}
+      else logAct(`${e.p.name}: ${e.from||'arrival'} to ${e.to}.`);
+      if(e.to==='paper'&&!AI)logAct(`${e.p.name} fit for discharge; waiting for manual paperwork.`)}
+  }
+  live.ev.length=0;
+}
+
+/* =========================================================
+   7. Forecast
+   ========================================================= */
+function forecast(par){
+  const st=JSON.parse(JSON.stringify(live.s));
+  const sim=new Sim(st,mulberry(99),{ai:par.ai,surge:par.surge,extraSurg:par.extraSurg,breakdowns:false,forecast:true});
+  for(const p of st.patients)if(p.stage==='paper')p.timer=par.ai?Math.min(p.timer,60):(p.timer>1e8?260:p.timer);
+  const ser={er:[],icu:[],step:[],ward:[]},times=[];let blocked=0,erWait=0,maxWait=0;
+  for(let i=0;i<=96;i++){times.push(st.t);for(const u in ser)ser[u].push(st.beds[u].filter(b=>b.status==='occ').length/CAP[u]*100);
+    const b=st.patients.filter(p=>p.blocked).length,w=st.patients.filter(p=>p.stage==='wait').length;blocked+=b*.25;erWait+=w*.25;maxWait=Math.max(maxWait,w);sim.step(15)}
+  return{ser,times,blocked,erWait,maxWait};
+}
+let FC=null;
+function runForecast(){
+  const par={ai:AI,surge:+$('wSurge').value,extraSurg:+$('wSurg').value};
+  FC=forecast(par);const alt=forecast({...par,ai:!AI});const on=AI?FC:alt,off=AI?alt:FC;
+  drawChart();
+  const ins=[];let firstFull=null;
+  for(const u of ['icu','step','ward','er']){const i=FC.ser[u].findIndex(v=>v>=99.9);if(i<0)continue;let j=i;while(j<FC.ser[u].length&&FC.ser[u][j]>=99.9)j++;
+    const a=atSim(FC.times[i]);ins.push(`<b>${UNAME[u]}</b> expected full from ${whenLabel(a)}${j<FC.times.length?' to '+whenLabel(atSim(FC.times[j])):''}.`);
+    if(i>0&&(!firstFull||FC.times[i]<firstFull.t))firstFull={u,t:FC.times[i]}}
+  const pk=u=>Math.round(Math.max(...FC.ser[u]));
+  if(!ins.length)ins.push('No unit is expected to hit 100% in the next 24 hours.');
+  ins.push(`Peak occupancy: ICU ${pk('icu')}%, step-down ${pk('step')}%, ward ${pk('ward')}%. Most patients waiting in emergency at once: ${FC.maxWait}.`);
+  $('insights').innerHTML=ins.map(x=>`<li>${x}</li>`).join('');
+  $('cmp').innerHTML=`<div>Without AI agent<b style="color:#f0776f">${Math.round(off.blocked)} h</b>patient-hours stuck waiting for a bed</div><div>With AI agent<b style="color:#57c26a">${Math.round(on.blocked)} h</b>patient-hours stuck waiting for a bed</div><div>Without AI agent<b style="color:#f0776f">${Math.round(off.erWait)} h</b>emergency waiting</div><div>With AI agent<b style="color:#57c26a">${Math.round(on.erWait)} h</b>emergency waiting</div>`;
+  FC.firstFull=firstFull;
+  if(firstFull&&firstFull.t-live.s.t<360){const u=firstFull.u;raise('warning',`${UNAME[u]} predicted full at ${hm(atSim(firstFull.t))}`,u==='ward'||u==='step'?'Suggest: clear pending discharges first and hold one elective admission.':'Suggest: move stable patients one level down and confirm tomorrow’s surgery list.','fc'+u,300000,['eis','dss']);
+    if(AI&&!COOL['plan'+u]){COOL['plan'+u]=1;setTimeout(()=>{delete COOL['plan'+u]},240000);agentAct('plan',`Forecast shows ${UNAME[u]} full at ${hm(atSim(firstFull.t))}. Prioritising discharges and transfers that free a bed there.`)}}
+}
+const SERC={icu:'#2dd4bf',step:'#c9ced6',ward:'#7d9bbf',er:'#a38fc4'};
+function drawChart(){
+  const cv=$('chart');if(!FC||!cv.clientWidth)return;
+  const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;const x=cv.getContext('2d');x.scale(d,d);
+  const L=36,Rr=10,T=10,B=22,pw=W-L-Rr,ph=H-T-B,n=FC.times.length,Y=v=>T+ph-(Math.min(v,110)/110)*ph;
+  x.font="11px 'IBM Plex Sans', Arial";x.fillStyle='#8b929c';x.strokeStyle='#2a2f37';x.lineWidth=1;
+  for(const v of [0,50,100]){x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-Rr,Y(v));x.stroke();x.fillText(v+'%',4,Y(v)+4)}
+  x.setLineDash([4,4]);x.strokeStyle='#e8eef8';x.globalAlpha=.6;x.beginPath();x.moveTo(L,Y(100));x.lineTo(W-Rr,Y(100));x.stroke();x.setLineDash([]);x.globalAlpha=1;
+  const step=W<330?32:24;for(let i=0;i<n;i+=step){const xx=L+i/(n-1)*pw;x.fillText(i?'+'+Math.round(i/4)+' h':'Now',xx-(i?12:8),H-6)}
+  for(const u in FC.ser){x.strokeStyle=SERC[u];x.lineWidth=2;x.beginPath();FC.ser[u].forEach((v,i)=>{const xx=L+i/(n-1)*pw;i?x.lineTo(xx,Y(v)):x.moveTo(xx,Y(v))});x.stroke()}
+  $('chartKey').innerHTML=Object.keys(SERC).map(u=>`<span><b style="background:${SERC[u]}"></b>${UNAME[u]}</span>`).join('')+'<span>dashed line = full</span>';
+}
+new ResizeObserver(drawChart).observe($('chart'));
+for(const id of ['wSurg','wSurge'])$(id).addEventListener('input',()=>{$('wSurgV').textContent=$('wSurg').value;$('wSurgeV').textContent=$('wSurge').value+'x';runForecast()});
+
+/* =========================================================
+   8. Panels
+   ========================================================= */
+let A=analyse(),bnSince=0;
+function renderAgent(){
+  const s=live.s;
+  $('agDot').className='dot'+(AI?'':' off');$('agState').textContent=AI?'working in the background':'paused';
+  const fit=AG.fitHome.slice(-8),avg=fit.length?dur(fit.reduce((a,b)=>a+b,0)/fit.length):'n/a';
+  $('agStats').innerHTML=`<div><b>${AG.st.drafted}</b>discharge packs drafted</div><div><b>${AG.st.family}</b>family updates sent</div><div><b>${AG.st.transfers}</b>bed transfers suggested</div><div><b>${avg}</b>avg fit-to-home time</div>`;
+  if(!AI){$('agBody').innerHTML=`<p class="empty">AI agent is off. ${s.patients.filter(p=>p.stage==='paper').length} patients are waiting for manual discharge paperwork (usually 4 to 6 h). Family updates and transfer suggestions are paused.</p>`;renderAgent.sig='off';return}
+  if(renderAgent.sig==='off'){$('agBody').innerHTML='<h3>Drafting now</h3><div id="agDraft"></div><h3>Waiting for doctor sign-off</h3><div id="agSign"></div><h3>Recent actions</h3><div id="agRecent"></div>';renderAgent.sig=null;renderRecent()}
+  const now=Date.now(),P=pMap(),tasks=[...AG.tasks.values()].filter(t=>P.has(t.pid));
+  const dr=tasks.filter(t=>t.phase==='drafting');
+  $('agDraft').innerHTML=dr.length?dr.map(t=>{const p=P.get(t.pid);return `<div class="task"><div class="tt"><b>${esc(p.name)}</b><span>${UNAME[p.unit]||''} bed ${p.bed+1}</span></div><div style="color:#8b929c;font-size:12px">Reading notes, labs and bills; writing summary, claim and family message</div><div class="prog"><i style="width:${Math.min(100,(now-t.start)/t.draft*100)}%"></i></div></div>`}).join(''):'<div class="empty">Nothing to draft right now.</div>';
+  const rv=tasks.filter(t=>t.phase==='review');const sig=rv.map(t=>t.pid).join(',');
+  if(sig!==renderAgent.sig){renderAgent.sig=sig;$('agSign').innerHTML=rv.length?rv.map(t=>{const p=P.get(t.pid);return `<div class="task" data-t="${p.id}"><div class="tt"><b>${esc(p.name)}</b><span class="w"></span></div><div style="color:#8b929c;font-size:12px">${esc(p.info.proc||p.info.dx)} · ${UNAME[p.unit]} bed ${p.bed+1} · ${esc(docFor(p))}</div><div class="bt"><button class="btn" data-view="${p.id}">View drafts</button><button class="btn ok" data-sign="${p.id}">Sign now</button></div></div>`}).join(''):'<div class="empty">No drafts waiting.</div>'}
+  for(const t of rv){const el=document.querySelector(`[data-t="${t.pid}"] .w`);if(el)el.textContent='waiting '+Math.round((now-t.reviewStart)/1000)+' min'}
+}
+function renderRecent(){const el=$('agRecent');if(!el)return;el.innerHTML=AG.recent.length?AG.recent.slice(0,6).map(a=>{const[c,l]=AGC[a.kind];return `<div class="act"><i style="background:${c}">${l}</i><div>${esc(a.txt)}<time>${hm(a.t)}</time></div></div>`}).join(''):'<div class="empty">Agent is watching the floor.</div>'}
+$('side').addEventListener('click',e=>{const v=e.target.closest('[data-view]'),g=e.target.closest('[data-sign]');if(v)openDocs(+v.dataset.view);if(g){signOff(+g.dataset.sign,'manual');renderAgent()}});
+
+/* drafts modal */
+let MP=null,MD='sum';
+function openDocs(id){const t=AG.tasks.get(id),p=live.s.patients.find(q=>q.id===id);if(!t||!p)return;if(!t.docs)t.docs=makeDocs(p);MP=id;MD='sum';
+  $('mName').textContent=p.name+', '+p.age+p.sex;$('mMeta').textContent=` · ${p.info.proc||p.info.dx} · ${UNAME[p.unit]} bed ${p.bed+1}`;showDoc();$('modal').classList.add('on');$('mSign').focus()}
+function showDoc(){const t=AG.tasks.get(MP);if(!t)return;document.querySelectorAll('.mt button').forEach(b=>b.classList.toggle('on',b.dataset.d===MD));$('mLang').style.display=MD==='wa'?'':'none';
+  $('mDoc').textContent=MD==='wa'?t.docs[$('mLang').value]:t.docs[MD]}
+document.querySelector('.mt').addEventListener('click',e=>{const b=e.target.closest('button');if(b){MD=b.dataset.d;showDoc()}});
+$('mLang').onchange=showDoc;
+const closeM=()=>{$('modal').classList.remove('on');MP=null};
+$('mClose').onclick=closeM;$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeM()});addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
+$('mSign').onclick=()=>{if(MP){signOff(MP,'manual');closeM();renderAgent()}};
+
+/* AI switch */
+$('aiSw').onclick=()=>{AI=!AI;live.o.ai=AI;$('aiSw').setAttribute('aria-checked',AI);$('aiLbl').textContent=AI?'on':'off';
+  for(const p of live.s.patients)if(p.stage==='paper')p.timer=AI?1e9:Math.min(p.timer,live.R(200,320));
+  if(!AI)AG.tasks.clear();
+  logAct(AI?'AI agent switched on.':'AI agent switched off: manual discharge paperwork, no transfer suggestions or family updates.');
+  renderAgent();runForecast();renderTop()};
+
+/* =========================================================
+   9. Overlays, hover, loop
+   ========================================================= */
+const ov=$('ov'),LBL={};
+for(const r of ROOMS)if(r.n){const d=document.createElement('div');d.className='rl';ov.appendChild(d);LBL[r.id]=d}
+const bnChip=document.createElement('div');bnChip.className='chip bn';ov.appendChild(bnChip);
+const chipPool=[];for(let i=0;i<48;i++){const d=document.createElement('div');d.className='chip';d.style.display='none';ov.appendChild(d);chipPool.push(d)}
+const v3=new THREE.Vector3();
+function proj(x,y,z){v3.set(x,y,z).project(cam);return[(v3.x+1)/2*stage.clientWidth,(1-v3.y)/2*stage.clientHeight,v3.z<1]}
+const PL=[];
+function place(el,x,y,z){const[a,b,ok]=proj(x,y,z);el.style.display=ok?'':'none';el.style.left=a+'px';el.style.top=b+'px';if(ok)PL.push({el,x:a,y:b})}
+function declutter(){for(const p of PL){p.w=p.el.offsetWidth;p.h=p.el.offsetHeight}
+  PL.sort((a,b)=>b.y-a.y);const done=[];
+  for(const p of PL){let y=p.y;for(let i=0;i<10;i++){const o=done.find(r=>p.x-p.w/2<r.x1+2&&p.x+p.w/2>r.x0-2&&y-p.h<r.y1+1&&y>r.y0-1);if(!o)break;y=o.y0-2}
+    p.ny=y;done.push({x0:p.x-p.w/2,x1:p.x+p.w/2,y0:y-p.h,y1:y})}
+  for(const p of PL)if(p.ny!==p.y)p.el.style.top=p.ny+'px';PL.length=0}
+function overlays(t){
+  const s=live.s;
+  for(const r of ROOMS){if(!r.n)continue;place(LBL[r.id],r.lab[0],FY+3.2,r.lab[1])}
+  for(const r of ROOMS)R[r.id].hl.material.opacity=0;
+  if(VIEW==='eis'){for(const u of ['er','ot','icu','step','ward']){const o=occN(u),h=R[u].hl.material;h.color.setHex(o>.9?0xef4444:o>.75?0xf59e0b:0x22c55e);h.opacity=.2}bnChip.style.display='none'}
+  else if(A.worst&&VIEW!=='mt'){const r=R[A.worst];r.hl.material.color.setHex(0xef4444);r.hl.material.opacity=.1+.1*Math.sin(t*4);const cx=(r.x0+r.x1)/2,cz=A.worst==='ward'?0:(r.z0+r.z1)/2;place(bnChip,cx,FY+3.4,cz);bnChip.textContent=`Bottleneck · ${A.want[A.worst]} waiting for a bed`}
+  else bnChip.style.display='none';
+  let k=0;const chip=(cls,html,x,y,z)=>{if(k>=chipPool.length)return;const c=chipPool[k++];c.className='chip '+cls;if(c._h!==html){c.innerHTML=html;c._h=html}place(c,x,y,z)};
+  const P=pMap(),now=Date.now();
+  if(VIEW==='tps')for(const p of s.patients)if(s.t<p.alertUntil&&p.unit){const g=BEDV[p.unit][p.bed].g.position;chip('crit',`SpO2 ${p.vit.spo2}%`,g.x,FY+2.7,g.z)}
+  s.machines.forEach((m,i)=>{const g=MV[i].g.position;if(VIEW==='eis')return;if(VIEW==='mt'){const h=health(i);chip(h?'hl':'oos',`${esc(m.name.replace(' scanner',''))} · ${h?h+'%':'Down'}`,g.x,FY+3.6,g.z)}else if(m.status==='broken')chip('oos','Out of service',g.x,FY+2.1,g.z+1.6)});
+  if(VIEW==='mt')for(const u of UNITS)s.beds[u].forEach((b,i)=>{if(b.status==='broken'){const g=BEDV[u][i].g.position;chip('oos','Bed out of service',g.x,FY+2.2,g.z)}});
+  if(VIEW==='staff')s.beds[SUNIT].forEach((b,i)=>{const p=P.get(b.pid);if(!p||s.t<p.alertUntil)return;const g=BEDV[SUNIT][i].g.position;chip('nm',`${i+1} · ${esc(p.name.split(' ')[0])}`,g.x,FY+2.2,g.z)});
+  if(AI&&VIEW==='tps'){for(const tk of AG.tasks.values()){const p=P.get(tk.pid);if(!p||!p.unit)continue;const g=BEDV[p.unit][p.bed].g.position;chip('ai',tk.phase==='drafting'?'<i>AI</i>Drafting discharge':'<i>AI</i>Draft ready, needs sign-off',g.x,FY+3.2,g.z)}
+    for(const mk of MARKS){if(mk.until<now)continue;let g=null;if(mk.kind==='p'){const p=P.get(mk.id);if(p&&p.unit)g=BEDV[p.unit][p.bed].g.position}else if(mk.kind==='m')g=MV[mk.id].g.position;else{const v=STV[mk.id];if(v&&v.g.visible)g=v.g.position}
+      if(g)chip('ai','<i>AI</i>'+esc(mk.txt),g.x,FY+3.5,g.z)}}
+  if(IOT.visible&&VIEW==='tps')chip('iot','Edge data hub',HUB.x,HUB.y+1.4,HUB.z);
+  for(;k<chipPool.length;k++)chipPool[k].style.display='none';
+  for(let i=MARKS.length-1;i>=0;i--)if(MARKS[i].until<now)MARKS.splice(i,1);
+  declutter();
+}
+function labelText(){const s=live.s;
+  for(const r of ROOMS){if(!r.n)continue;let st='';
+    if(CAP[r.id]&&VIEW==='eis'){const o=Math.round(occN(r.id)*100);st=`<b style="color:${o>90?'#f0776f':o>75?'#ddb84a':'#57c26a'}">${o}% occupied</b>`}
+    else if(CAP[r.id]){const f=s.beds[r.id].filter(b=>b.status==='free').length;st=`<b style="color:${f===0?'#f0776f':f<2?'#ddb84a':'#57c26a'}">${f}/${CAP[r.id]} free</b>`}
+    else if(VIEW==='eis')st='';
+    else if(r.id==='atr')st=`<b style="color:#cbd5e1">${s.patients.filter(p=>p.stage==='preop').length} pre-op</b>`;
+    else if(r.id==='dis')st=`<b style="color:#cbd5e1">${s.patients.filter(p=>p.stage==='leave').length} leaving</b>`;
+    else if(r.id==='rad')st=`<b style="color:#cbd5e1">queue ${Math.floor(s.scanQ)}</b>`;else if(r.id==='lab')st=`<b style="color:#cbd5e1">queue ${Math.floor(s.labQ)}</b>`;
+    if(r.id==='er'&&VIEW!=='eis'){const w=s.patients.filter(p=>p.stage==='wait').length;st+=w?` <b style="color:#ddb84a">${w} waiting</b>`:''}
+    LBL[r.id].innerHTML=esc(r.n)+st}}
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2(),tip=$('tip');let hover=null;
+canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();mp.x=(e.clientX-r.left)/r.width*2-1;mp.y=-(e.clientY-r.top)/r.height*2+1;hover={x:e.clientX-r.left,y:e.clientY-r.top}});
+canvas.addEventListener('pointerleave',()=>{hover=null;tip.style.display='none'});
+canvas.addEventListener('click',()=>{const h=hit();if(VIEW==='tps'&&h&&h.kind==='bed'){const b=live.s.beds[h.u][h.i];if(b.pid!=null&&AG.tasks.get(b.pid)?.phase==='review')openDocs(b.pid)}});
+function hit(){ray.setFromCamera(mp,cam);const i=ray.intersectObjects(pickables,false)[0];return i?i.object.userData:null}
+const STL={free:['Available','#22c55e'],busy:['In use','#ef4444'],na:['Not available','#f59e0b'],broken:['Out of service','#94a3b8']};
+function tipHtml(h){const s=live.s;
+  if(VIEW==='eis'){if(h.kind==='staff')return null;const u=h.kind==='mach'?null:h.u;
+    if(!u){const ms=s.machines.filter(m=>m.status!=='broken').length;return `<h4>Diagnostics</h4><div>${ms} of 6 machines in service</div>`}
+    const o=s.beds[u].filter(b=>b.status==='occ').length;return `<h4>${UNAME[u]}</h4><div>${Math.round(o/CAP[u]*100)}% occupied · ${o} of ${CAP[u]} ${u==='ot'?'theatres':'beds'}</div><div>Target 85%</div>`}
+  if(VIEW==='dss'&&h.kind==='bed'){const b=s.beds[h.u][h.i],p=s.patients.find(q=>q.id===b.pid),st=bedStatus(b,p);
+    let x=`<h4>${UNAME[h.u]} · ${h.u==='ot'?'theatre':'bed'} ${h.i+1}</h4><span class="st" style="background:${STL[st][1]}33;color:${STL[st][1]}">${STL[st][0]}</span>`;
+    if(p)x+=`<div>Occupied for ${dur(s.t-p.stageStart)}${p.blocked?' · waiting for a bed in '+UNAME[STAGE_UNIT[p.route[p.ri+1]]]:p.stage==='paper'?' · fit for discharge':p.timer>0&&p.timer<1e8?' · expected to free at '+hm(atSim(s.t+p.timer)):''}</div>`;
+    return x}
+  if(h.kind==='bed'){const b=s.beds[h.u][h.i],p=s.patients.find(q=>q.id===b.pid),st=bedStatus(b,p);
+    let why='';if(st==='na')why=b.status==='clean'?'Being cleaned for the next patient':p.stage==='paper'?(AI?'Fit for discharge, AI paperwork in progress':'Fit for discharge, waiting for manual paperwork'):p.stage==='erdis'?'Being discharged home':'Treatment done, waiting for a bed in '+UNAME[STAGE_UNIT[p.route[p.ri+1]]];
+    if(st==='broken')why='Fault reported. Back at '+hm(atSim(b.until));
+    let x=`<h4>${UNAME[h.u]} · ${h.u==='ot'?'theatre':'bed'} ${h.i+1}</h4><span class="st" style="background:${STL[st][1]}33;color:${STL[st][1]}">${STL[st][0]}</span>${why?'<div>'+why+'</div>':''}`;
+    if(p){x+=`<div style="margin-top:6px"><b>${esc(p.name)}</b>, ${p.age}${p.sex}<br>${esc(p.info.proc||p.info.dx)}<br>In this unit ${dur(s.t-p.stageStart)}`+(p.timer>0&&p.timer<1e8&&!p.blocked&&p.stage!=='paper'?`<br>Predicted ready to move at ${hm(atSim(s.t+p.timer))}`:'')+(h.u==='step'||h.u==='icu'?`<br>Live vitals: HR ${p.vit.hr} · SpO2 ${p.vit.spo2}% · RR ${p.vit.rr}`:'')+(AG.tasks.get(p.id)?.phase==='review'?'<br><b style="color:#2dd4bf">Click to review AI drafts</b>':'')+`</div>`}
+    return x}
+  if(h.kind==='mach'){const m=s.machines[h.id],st=m.status==='broken'?'broken':m.status==='busy'?'busy':'free';return `<h4>${m.name}</h4><span class="st" style="background:${STL[st][1]}33;color:${STL[st][1]}">${STL[st][0]}</span><div>${m.status==='broken'?'Back at '+hm(atSim(m.until)):m.status==='busy'?'Scan in progress, free at '+hm(atSim(m.until)):'Ready for the next patient'}</div>`}
+  if(h.kind==='staff'){const f=s.staff[h.id];return `<h4>${f.name||(f.role==='nurse'?'Nurse':'Technician')}</h4><div>${f.role==='doctor'?'Doctor':f.role==='nurse'?'Nurse':'Technician'}, ${UNAME[f.dept]}${f.oncall?' (on call)':''}</div><span class="st" style="background:${f.busy?'#ef444433':'#22c55e33'};color:${f.busy?'#ef4444':'#22c55e'}">${f.busy?'With a patient':'Free'}</span>`}
+}
+function clock(){const d=new Date();$('clkT').textContent=pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());$('clkD').textContent=d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+
+/* =========================================================
+   10. Role-based views (TPS, DSS, EIS, maintenance, ward staff)
+   ========================================================= */
+let VIEW='tps',SUNIT='step',FLY=null,prevView='tps';
+const VDESC={
+  eis:'<b>Leadership · EIS</b> · months to years · <span class="s">Sees</span> hospital-wide KPIs, targets, trends, revenue, exceptions · <span class="h">Withheld</span> patient names, bed-level events, alerts about individuals, family messages',
+  dss:'<b>Unit managers · DSS</b> · next 24 h to weeks · <span class="s">Sees</span> unit performance, bottleneck causes, forecast, what-if · <span class="h">Withheld</span> patient identities, clinical details, family messages, revenue',
+  tps:'<b>Operations · TPS</b> · now, this shift · <span class="s">Sees</span> every bed, patient, transaction, vital-sign alert and AI task · <span class="h">Withheld</span> revenue, targets, long-term trends'};
+const TXN=[],ERW=[14,9,22,17,11,26,13,19],TURN=[24,21,27,23,25,22],MARKS=[],PAYV={pmjay:0,pvt:0};let DISCH=0,CLAIM=0,FREED=31;
+AG.fitHome.push(41,36,48,39,44,37);AG.st.drafted+=11;AG.st.transfers+=4;AG.st.family+=29;
+const TICK=[
+  {id:'SR-4100',asset:'CT scanner',kind:'Breakdown',status:'Engineer on site',eta:'',mid:1},
+  {id:'PM-219',asset:'Blood analyser',kind:'Predicted',status:'Open',eta:'this week'},
+  {id:'PM-221',asset:'Step-down bed 6 motor',kind:'Predicted',status:'Booked',eta:'tomorrow 10:00'},
+  {id:'PM-222',asset:'OT 2 air handling unit',kind:'Predicted',status:'Parts ordered',eta:'in 3 days'}];
+let srN=4101;
+const ASSET=[{b:96,m:'Helium 94% · coil temperature normal'},{b:81,m:'Tube 61k rotations · detector temperature rising'},{b:91,m:'Tube hours 1,920 of 10,000'},{b:97,m:'Probe self-test passed'},{b:74,m:'Reagent pump vibration up 12%'},{b:93,m:'Gripper cycles normal'}];
+const INFRA=[{n:'OT 2 air handling unit',h:72,m:'Filter pressure drop 18%; replace within 3 days'},{n:'Oxygen pipeline',h:99,m:'4.1 bar, stable'},{n:'UPS and generator',h:95,m:'Battery 98%; last load test passed'},{n:'Step-down bed 6 motor',h:68,m:'Motor current up 22%; service booked tomorrow 10:00'}];
+const health=i=>live.s.machines[i].status==='broken'?0:Math.round(ASSET[i].b+Math.sin(Date.now()/9000+i)*1.5);
+const hcol=h=>h===0?'#94a3b8':h<75?'#f59e0b':'#22c55e';
+const avgOf=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const occN=u=>live.s.beds[u].filter(b=>b.status==='occ').length/CAP[u];
+const kpi=(l,v,e,c='')=>`<div class="k ${c}"><small>${l}</small><strong>${v}</strong><em>${e}</em></div>`;
+function txn(type,p,where,cls){TXN.unshift({t:new Date(),type,name:p.name,where,cls});if(TXN.length>60)TXN.pop()}
+function mark(kind,id,txt,ms=12000){MARKS.push({kind,id,txt,until:Date.now()+ms})}
+function recordEvents(){
+  for(const e of live.ev){const p=e.p;
+    if(e.type==='arrive')txn('Admission',p,'Emergency triage','adm');
+    else if(e.type==='elective')txn('Admission',p,'Elective surgery, pre-op','adm');
+    else if(e.type==='clean'){TURN.push(e.m);if(TURN.length>30)TURN.shift()}
+    else if(e.type==='broken'){TICK.unshift({id:'SR-'+(srN++),asset:e.mc.name,kind:'Breakdown',status:'Engineer assigned',eta:hm(atSim(e.mc.until)),mid:e.mc.id});if(AI)mark('m',e.mc.id,'AI rerouted queue')}
+    else if(e.type==='bedbroken')TICK.unshift({id:'SR-'+(srN++),asset:`${UNAME[e.u]} bed ${e.i+1}`,kind:'Breakdown',status:'Engineer assigned',eta:hm(atSim(live.s.beds[e.u][e.i].until))});
+    else if(e.type==='fixed'){const k=TICK.find(x=>x.kind==='Breakdown'&&x.status!=='Closed'&&x.asset.startsWith(e.what));if(k)k.status='Closed'}
+    else if(e.type==='move'){const bed=p.unit?`${UNAME[p.unit]} bed ${p.bed+1}`:'';
+      if(e.from==='wait'){ERW.push(e.waited);if(ERW.length>30)ERW.shift()}
+      if(e.to==='er')txn('Seen by doctor',p,bed,'mv');
+      else if(e.to==='ot')txn('Surgery start',p,`Theatre ${p.bed+1}`,'ot');
+      else if(e.to==='icu'||e.to==='step'||e.to==='ward')txn('Transfer',p,(e.fu?UNAME[e.fu]+' to ':'')+bed,'mv');
+      else if(e.to==='paper')txn('Fit for discharge',p,bed,'fit');
+      else if(e.to==='leave'){DISCH++;CLAIM+=p.info.amt||12000;PAYV[p.insurer.startsWith('Ayushman')?'pmjay':'pvt']+=p.info.amt||12000;txn('Discharge',p,'Discharge lounge','dis')}}}
+  while(TICK.length>14)TICK.pop();
+}
+const LEG=$('legend').innerHTML;
+function setView(v){
+  VIEW=v;document.querySelectorAll('#vt button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  document.querySelectorAll('#side [data-v]').forEach(s=>s.style.display=s.dataset.v.split(' ').includes(v)?'':'none');
+  $('vdesc').innerHTML=VDESC[v];$('alTitle').textContent=v==='eis'?'Exceptions':v==='dss'?'Unit alerts':'Live alerts';
+  $('legend').innerHTML=v==='eis'?'<span><i style="background:#22c55e"></i>Under 75% occupied</span><span><i style="background:#f59e0b"></i>75 to 90%</span><span><i style="background:#ef4444"></i>Over 90%</span>':LEG;
+  setIot(v!=='eis');$('toast').classList.remove('show');tip.style.display='none';
+  prevView=v;renderStaff.sig='';renderTop();renderView();renderAlerts();if(v==='dss')runForecast();if(v==='eis')drawEIS();
+}
+$('vt').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)});
+function flyTo(pos,tgt){FLY={p0:cam.position.clone(),t0:ctr.target.clone(),p1:pos,t1:tgt,s:performance.now()};userMoved=true}
+function focusUnit(u){const r=R[u];const c=new THREE.Vector3((r.x0+r.x1)/2,0,u==='ward'?-2:(r.z0+r.z1)/2);const w=Math.max(r.x1-r.x0,(r.z1-r.z0)*(u==='ward'?.7:1));
+  const dir=cam.aspect<.95?new THREE.Vector3(1,1.1,.3).normalize():new THREE.Vector3(.3,1.05,1).normalize();flyTo(c.clone().addScaledVector(dir,w*2.3+18),c)}
+
+function renderTop(){
+  const s=live.s,P=pMap();A=analyse();
+  const ip=['er','icu','step','ward'],free=ip.reduce((a,u)=>a+s.beds[u].filter(b=>b.status==='free').length,0),tot=ip.reduce((a,u)=>a+CAP[u],0);
+  const wait=s.patients.filter(p=>p.stage==='wait'),avgW=wait.length?wait.reduce((a,p)=>a+s.t-p.stageStart,0)/wait.length:0;
+  const act=s.staff.filter(f=>f.active),docs=act.filter(f=>f.role==='doctor'),nur=act.filter(f=>f.role==='nurse');
+  const day=Math.floor(s.t/1440),m=s.t%1440,otUse=s.beds.ot.filter(b=>b.status==='occ').length,nxt=SLOTS.find(x=>x>m&&!s.slots[day+'-'+x]);
+  const paper=s.patients.filter(p=>p.stage==='paper').length,blocked=s.patients.filter(p=>p.blocked).length;
+  const arr=AI?AG.fitHome:AG.manualFit,avgFit=avgOf(arr.slice(-8)),ff=FC&&FC.firstFull,pc=u=>Math.round(occN(u)*100)+'%';
+  const occ=Math.round(ip.reduce((a,u)=>a+s.beds[u].filter(b=>b.status==='occ').length,0)/tot*100),ew=avgOf(ERW),tn=avgOf(TURN);
+  let K='';
+  if(VIEW==='tps')K=kpi('Beds available',`${free} / ${tot}`,`${occ}% occupied`,free<5?'bad':free<9?'warn':'ok')+kpi('Emergency waiting',wait.length,'average wait '+dur(avgW),wait.length>3?'bad':wait.length>1?'warn':'')
+    +kpi('Operation theatres',`${otUse} / 3 in use`,nxt!=null?'next surgery '+pad2(Math.floor(nxt/60))+':'+pad2(nxt%60):'list done for today')+kpi('Doctors free',`${docs.filter(f=>!f.busy).length} / ${docs.length}`,act.length+' staff on floor')
+    +kpi('Nurses free',`${nur.filter(f=>!f.busy).length} / ${nur.length}`,'across 5 units')+kpi('Fit to go home',paper,avgFit!=null?'avg '+dur(avgFit)+' to discharge':AI?'paperwork drafted by AI':'manual paperwork 4 to 6 h',AI?'ai':paper>3?'bad':'warn')
+    +kpi('Bottleneck',A.worst?UNAME[A.worst]:'None now',A.worst?A.want[A.worst]+' waiting for a bed':ff?UNAME[ff.u]+' full at '+hm(atSim(ff.t)):'patients flowing',A.worst?'bad':ff?'warn':'ok');
+  else if(VIEW==='dss'){const done=SLOTS.filter(x=>s.slots[day+'-'+x]).length;
+    K=kpi('Inpatient occupancy',occ+'%',`ICU ${pc('icu')} · step ${pc('step')} · ward ${pc('ward')}`,occ>90?'bad':occ>80?'warn':'ok')+kpi('Avg emergency wait',dur(ew??avgW),'door to bed, last 30 patients',(ew??avgW)>45?'bad':'')
+    +kpi('Bed turnaround',tn!=null?dur(tn):'n/a','discharge to bed ready',tn>35?'warn':'ok')+kpi('Fit to home time',avgFit!=null?dur(avgFit):'n/a',AI?'AI-drafted paperwork':'manual paperwork',AI?'ai':'bad')
+    +kpi('Waiting for a bed',blocked,'patients held in the wrong unit',blocked>2?'bad':blocked?'warn':'ok')+kpi('Elective list',`${done} / ${SLOTS.length}`,'surgeries started today')
+    +kpi('Next crunch',ff?UNAME[ff.u]:'None',ff?'full at '+hm(atSim(ff.t)):'next 24 h clear',ff?'warn':'ok')}
+  else if(VIEW==='eis'){const ew2=ew??avgW;
+    K=kpi('Bed occupancy',occ+'%','target 85%',occ>92?'bad':occ>=75?'ok':'warn')+kpi('Avg length of stay','4.4 days','target 4.5 · last year 5.1','ok')
+    +kpi('Discharges today',22+DISCH,'vs 19 same day last month','ok')+kpi('Claims submitted today','Rs '+((CLAIM+1840000)/1e5).toFixed(1)+' L','PM-JAY and private insurers')
+    +kpi('Emergency wait',dur(ew2),'target 30 min',ew2>30?'warn':'ok')+kpi('Bed-hours freed by AI',Math.round(FREED)+' h','since start of shift','ai')
+    +kpi('Open exceptions',ALERTS.filter(a=>!a.ack&&a.v.includes('eis')).length,'need leadership attention',ALERTS.some(a=>!a.ack&&a.v.includes('eis'))?'warn':'ok')}
+  else if(VIEW==='mt'){const up=s.machines.filter(x=>x.status!=='broken').length,bo=UNITS.reduce((a,u)=>a+s.beds[u].filter(b=>b.status==='broken').length,0),sn=sensors(),on=sn.reduce((a,x)=>a+x[2],0),all=sn.reduce((a,x)=>a+x[1],0);
+    K=kpi('Equipment available',`${up} / 6`,up<6?'1 down, ticket open':'all in service',up<6?'warn':'ok')+kpi('Beds out of service',bo,bo?'maintenance booked':'none',bo?'warn':'ok')
+    +kpi('Open tickets',TICK.filter(x=>x.status!=='Closed').length,'breakdowns and predicted faults')+kpi('IoT sensors online',`${on} / ${all}`,(on/all*100).toFixed(1)+'% uptime','ok')
+    +kpi('Predicted failures',TICK.filter(x=>x.kind==='Predicted'&&x.status!=='Closed').length,'next 7 days, from telemetry','warn')+kpi('Mean time to repair','2.1 h','last 30 days')
+    +kpi('Data rate',(all*7.4|0).toLocaleString('en-IN')+'/min','sensor messages','ai')}
+  else{const u=SUNIT,b=s.beds[u],pts=b.filter(x=>x.status==='occ').length,al=s.patients.filter(p=>p.unit===u&&s.t<p.alertUntil).length,T=staffTasks(u),nn=act.filter(f=>f.dept===u&&f.role==='nurse');
+    const sign=[...AG.tasks.values()].filter(t=>t.phase==='review'&&P.get(t.pid)?.unit===u).length;
+    K=kpi('My unit',UNAME[u],`${pts} patients · ${CAP[u]} beds`)+kpi('Beds free',b.filter(x=>x.status==='free').length,'ready for admission','ok')+kpi('Alerts on unit',al,al?'check patient now':'all stable',al?'bad':'ok')
+    +kpi('Tasks next hour',T.filter(x=>x.due<=60).length,'medicines, observations, sign-offs')+kpi('Nurses free',`${nn.filter(f=>!f.busy).length} / ${nn.length}`,'on this unit')
+    +kpi('Drafts to sign',sign,'prepared by AI agent','ai')+kpi('Monitoring',u==='step'||u==='icu'?'Live':'Rounds',u==='step'?'wearables on every patient':u==='icu'?'bedside monitors':'every 4 h')}
+  $('kpis').innerHTML=K;
+  $('depts').innerHTML=VIEW==='eis'?deptsEIS():VIEW==='mt'?deptsMT():deptsOps(P,act);
+  if(A.worst){if(!bnSince)bnSince=Date.now();if(Date.now()-bnSince>15000)raise('warning',`Bottleneck: ${UNAME[A.worst]}`,`${A.want[A.worst]} patients waiting for a bed. ${A.cause}`,'bn'+A.worst,240000)}else bnSince=0;
+}
+function deptsOps(P,act){const s=live.s;
+  const seg=(n,c,cap)=>n?`<i style="width:${n/cap*100}%;background:${c}"></i>`:'';
+  const staffLine=d=>{const f=act.filter(x=>x.dept===d),dr=f.filter(x=>x.role==='doctor'),nu=f.filter(x=>x.role==='nurse'),te=f.filter(x=>x.role==='tech');
+    return [dr.length?`Dr <b>${dr.filter(x=>!x.busy).length}/${dr.length}</b>`:'',nu.length?`Nurse <b>${nu.filter(x=>!x.busy).length}/${nu.length}</b>`:'',te.length?`Tech <b>${te.filter(x=>!x.busy).length}/${te.length}</b>`:''].filter(Boolean).join(' · ')+' free'};
+  let html='';
+  for(const u of ['er','ot','icu','step','ward']){const b=s.beds[u];let c={free:0,busy:0,na:0,broken:0};b.forEach(x=>c[bedStatus(x,P.get(x.pid))]++);
+    html+=`<div class="d ${A.worst===u?'hot':''} ${VIEW==='staff'&&SUNIT===u?'sel':''}"><h4>${UNAME[u]}<span>${c.free} free</span></h4><div class="sb">${seg(c.busy,'#ef4444',CAP[u])}${seg(c.na,'#f59e0b',CAP[u])}${seg(c.broken,'#94a3b8',CAP[u])}${seg(c.free,'#22c55e',CAP[u])}</div><p>${staffLine(u)}</p></div>`}
+  for(const r of ['rad','lab']){const ms=s.machines.filter(x=>x.room===r);const q=Math.floor(r==='rad'?s.scanQ:s.labQ);
+    html+=`<div class="d"><h4>${UNAME[r]}<span>queue ${q}</span></h4><div class="dots">${ms.map(x=>`<i style="background:${x.status==='broken'?'#475569':x.status==='busy'?'rgba(239,68,68,.22)':'rgba(34,197,94,.2)'};color:${x.status==='broken'?'#e2e8f0':x.status==='busy'?'#fca5a5':'#86efac'}">${x.name.replace(' scanner','')}</i>`).join('')}</div><p>${staffLine(r)}</p></div>`}
+  return html}
+function deptsEIS(){const s=live.s;let h='';
+  for(const u of ['er','ot','icu','step','ward']){const o=Math.round(occN(u)*100),c=o>90?'#ef4444':o>75?'#f59e0b':'#22c55e';
+    h+=`<div class="d"><h4>${UNAME[u]}</h4><div class="big" style="color:${c}">${o}%</div><div class="sb tgt"><i style="width:${Math.min(100,o)}%;background:${c}"></i><u></u></div><p>occupancy · target 85%</p></div>`}
+  const ru=Math.round(s.machines.filter(m=>m.room==='rad'&&m.status==='busy').length/4*100);
+  h+=`<div class="d"><h4>Radiology<span>utilisation</span></h4><div class="big">${ru}%</div><p>scanners in use now</p></div><div class="d"><h4>Lab<span>turnaround</span></h4><div class="big">42 min</div><p>sample to report, today</p></div>`;return h}
+function deptsMT(){const s=live.s;let h='';
+  s.machines.forEach((m,i)=>{const hv=health(i);h+=`<div class="d ${m.status==='broken'?'hot':''}"><h4>${m.name.replace(' scanner','')}<span>${m.status==='broken'?'down':m.status==='busy'?'in use':'idle'}</span></h4><div class="big" style="color:${hcol(hv)}">${hv?hv+'%':'Down'}</div><div class="sb"><i style="width:${hv}%;background:${hcol(hv)}"></i></div><p>health score</p></div>`});
+  const bo=UNITS.reduce((a,u)=>a+s.beds[u].filter(b=>b.status==='broken').length,0);
+  h+=`<div class="d"><h4>Bed fleet<span>41 beds</span></h4><div class="big" style="color:${bo?'#f59e0b':'#22c55e'}">${41-bo}</div><p>in service · ${bo} out</p></div>`;return h}
+function sensors(){const s=live.s,mon=s.patients.filter(p=>p.unit==='step'||p.unit==='icu').length,act=s.staff.filter(f=>f.active).length;
+  return [['Bed occupancy sensors',41,41],['Patient wearables and monitors',mon,mon],['Staff location badges (RTLS)',act,act],['Equipment telemetry',6,6],['Door people counters',11,11],['Room environment sensors',10,10],['Oxygen pipeline pressure',4,4],['Hand-hygiene dispensers',3,2],['Room gateways',9,9]]}
+
+function renderView(){if(VIEW==='tps')renderTxn();else if(VIEW==='dss')renderDSS();else if(VIEW==='eis')renderEIS();else if(VIEW==='mt')renderMT();else renderStaff()}
+const TXC={adm:'#2563eb',mv:'#0e7490',ot:'#7c3aed',fit:'#b45309',dis:'#15803d'};
+function renderTxn(){$('txBody').innerHTML=TXN.length?`<table class="tbl"><thead><tr><th>Time</th><th>Event</th><th>Patient</th><th>Where</th></tr></thead><tbody>${TXN.slice(0,14).map(x=>`<tr><td>${hm(x.t)}</td><td><span class="ev">${x.type}</span></td><td>${esc(x.name)}</td><td>${esc(x.where)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Waiting for the next bed transaction.</div>'}
+function renderDSS(){const s=live.s,P=pMap(),ff=FC&&FC.firstFull;
+  const rec=[];const paper=s.patients.filter(p=>p.stage==='paper');
+  if(paper.length)rec.push(`Clear ${paper.length} pending discharge${paper.length>1?'s':''} first${AI?' (AI drafts ready for sign-off)':''}; frees ${paper.length} bed${paper.length>1?'s':''} in ${[...new Set(paper.map(p=>UNAME[p.unit]))].join(', ')}.`);
+  const cand=s.patients.filter(p=>(p.unit==='icu'||p.unit==='step')&&p.timer>0&&p.timer<.45*p.plan);if(cand.length)rec.push(`${cand.length} patient${cand.length>1?'s are':' is'} close to step-down; review for early transfer using wearable trends.`);
+  if(ff)rec.push(`${UNAME[ff.u]} predicted full at ${hm(atSim(ff.t))}: hold one elective admission or open the overflow bay.`);
+  if(s.patients.filter(p=>p.stage==='wait').length>=3)rec.push('Emergency queue building: page on-call doctor and fast-track minor cases.');
+  if(!rec.length)rec.push('Flow is healthy. No action needed this hour.');
+  const rows=['er','icu','step','ward'].map(u=>{const ps=s.patients.filter(p=>p.unit===u);const st=avgOf(ps.map(p=>s.t-(p.hist[u]??p.stageStart)));const w=s.patients.filter(p=>p.blocked&&STAGE_UNIT[p.route[p.ri+1]]===u).length+(u==='er'?s.patients.filter(p=>p.stage==='wait').length:0);
+    return `<tr><td>${UNAME[u]}</td><td>${Math.round(occN(u)*100)}%</td><td>${st!=null?dur(st):'n/a'}</td><td style="color:${w?'#ddb84a':''}">${w}</td></tr>`}).join('');
+  $('bnBody').innerHTML=`<div class="card2 ${A.worst?'bad':''}"><b>${A.worst?'Bottleneck now: '+UNAME[A.worst]:ff?'Next crunch: '+UNAME[ff.u]+' at '+hm(atSim(ff.t)):'No bottleneck now'}</b><p>${esc(A.worst?A.cause:ff?'Forecast from current admissions, surgery list and typical stays.':'All units turning beds over normally.')}</p></div>
+   <h3>Recommended actions</h3><ol class="rec">${rec.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>
+   <h3>AI agent this shift</h3><div class="stats"><div><b>${AG.st.transfers}</b>early transfers recommended</div><div><b>${AG.st.drafted}</b>discharges prepared</div></div>
+   <h3>Unit performance</h3><table class="tbl"><thead><tr><th>Unit</th><th>Occupied</th><th>Avg stay so far</th><th>Waiting</th></tr></thead><tbody>${rows}</tbody></table>`}
+function renderEIS(){const ew=avgOf(ERW),af=avgOf((AI?AG.fitHome:AG.manualFit).slice(-8)),tn=avgOf(TURN),ip=['er','icu','step','ward'];const occ=Math.round(ip.reduce((a,u)=>a+occN(u)*CAP[u],0)/ip.reduce((a,u)=>a+CAP[u],0)*100);
+  const row=(n,v,t,ok)=>`<tr><td>${n}</td><td>${v}</td><td>${t}</td><td><i class="sd" style="background:${ok?'#22c55e':'#f59e0b'}"></i></td></tr>`;
+  $('eisTbl').innerHTML=`<table class="tbl"><thead><tr><th>KPI</th><th>Now</th><th>Target</th><th></th></tr></thead><tbody>${row('Bed occupancy',occ+'%','85%',occ>=75&&occ<=92)}${row('Avg length of stay','4.4 d','4.5 d',true)}${row('Emergency wait',ew!=null?dur(ew):'n/a','30 min',ew==null||ew<=30)}${row('Fit to home',af!=null?dur(af):'n/a','60 min',af!=null&&af<=60)}${row('Bed turnaround',tn!=null?dur(tn):'n/a','30 min',tn==null||tn<=30)}</tbody></table>`;
+  const fa=avgOf(AG.fitHome.slice(-8));
+  $('eisAI').innerHTML=`<div><b>${Math.round(FREED)} h</b>bed-hours freed</div><div><b>${(FREED/24).toFixed(1)}</b>extra bed-days available</div><div><b>${fa!=null?dur(fa):'n/a'}</b>discharge time (manual 4.5 h)</div><div><b>Rs ${((CLAIM*0.6+640000)/1e5).toFixed(1)} L</b>claims prepared by AI</div>`;
+  const pj=PAYV.pmjay+1120000,pv=PAYV.pvt+720000,tt=pj+pv;
+  $('eisPay').innerHTML=`<div class="pay"><i style="width:${pj/tt*100}%;background:#2dd4bf"></i><i style="width:${pv/tt*100}%;background:#5b636e"></i></div><div class="payk"><span>Ayushman Bharat PM-JAY <b>Rs ${(pj/1e5).toFixed(1)} L</b></span><span>Private insurers <b>Rs ${(pv/1e5).toFixed(1)} L</b></span></div>`}
+function drawEIS(){const cv=$('eisChart');if(!cv||!cv.clientWidth)return;const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;cv.width=W*d;cv.height=H*d;const x=cv.getContext('2d');x.scale(d,d);
+  const now=new Date(),lab=[],occ=[79,81,84,86,88,89,87,85,84,83,82],alos=[5.4,5.3,5.4,5.2,5.2,5.1,4.9,4.7,4.6,4.5,4.4,4.4];
+  for(let i=11;i>=0;i--){const m=new Date(now.getFullYear(),now.getMonth()-i,1);lab.push(m.toLocaleString('en-GB',{month:'short'}))}
+  const ip=['er','icu','step','ward'];occ.push(Math.round(ip.reduce((a,u)=>a+occN(u)*CAP[u],0)/ip.reduce((a,u)=>a+CAP[u],0)*100));
+  const L=30,Rr=30,T=12,B=22,pw=W-L-Rr,ph=H-T-B,bw=pw/12,Y=v=>T+ph-(v/100)*ph,Y2=v=>T+ph-((v-3.5)/2.5)*ph;
+  x.font="10.5px 'IBM Plex Sans', Arial";x.fillStyle='#8b929c';x.strokeStyle='#2a2f37';
+  for(const v of [0,50,100]){x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-Rr,Y(v));x.stroke();x.fillText(v+'%',2,Y(v)+4)}
+  for(const v of [4,5,6])x.fillText(v+' d',W-Rr+4,Y2(v)+4);
+  occ.forEach((v,i)=>{x.fillStyle=i===11?'#2dd4bf':i>=6?'rgba(45,212,191,.5)':'rgba(139,146,156,.45)';x.fillRect(L+i*bw+bw*.18,Y(v),bw*.64,T+ph-Y(v));if(i%2===0||W>360){x.fillStyle='#8b929c';x.fillText(lab[i],L+i*bw+bw*.12,H-6)}});
+  x.setLineDash([4,4]);x.strokeStyle='#e8eef8';x.globalAlpha=.6;x.beginPath();x.moveTo(L,Y(85));x.lineTo(W-Rr,Y(85));x.stroke();x.setLineDash([]);x.globalAlpha=1;
+  x.strokeStyle='#e4e7eb';x.lineWidth=1.5;x.beginPath();alos.forEach((v,i)=>{const xx=L+i*bw+bw/2;i?x.lineTo(xx,Y2(v)):x.moveTo(xx,Y2(v))});x.stroke();
+  const ax=L+6*bw;x.strokeStyle='#2dd4bf';x.lineWidth=1;x.beginPath();x.moveTo(ax,T);x.lineTo(ax,T+ph);x.stroke();x.fillStyle='#2dd4bf';x.fillText('AI agent live',ax+4,T+10)}
+new ResizeObserver(drawEIS).observe($('eisChart'));
+function renderMT(){const s=live.s,sn=sensors();
+  $('mtBody').innerHTML=`<h3>Tickets</h3>${TICK.slice(0,7).map(t=>`<div class="tk"><i class="tg" style="background:${t.status==='Closed'?'#334155':t.kind==='Breakdown'?'#b91c1c':'#b45309'}">${t.status==='Closed'?'Closed':t.kind}</i><div><b>${esc(t.asset)}</b><span>${t.id} · ${esc(t.status)}${t.eta&&t.status!=='Closed'?' · '+(t.kind==='Breakdown'?'back at ':'')+esc(t.eta):''}</span></div></div>`).join('')}
+   <h3>Equipment health from IoT telemetry</h3>${s.machines.map((m,i)=>{const h=health(i);return `<div class="hr"><div><b>${m.name}</b><span>${m.status==='broken'?'Down · fault code reported by device':ASSET[i].m}</span></div><div class="hb"><i style="width:${h}%;background:${hcol(h)}"></i></div><em style="color:${hcol(h)}">${h?h+'%':'Down'}</em></div>`}).join('')}
+   ${INFRA.map(a=>`<div class="hr"><div><b>${a.n}</b><span>${a.m}</span></div><div class="hb"><i style="width:${a.h}%;background:${hcol(a.h)}"></i></div><em style="color:${hcol(a.h)}">${a.h}%</em></div>`).join('')}
+   <h3>Sensor network</h3><table class="tbl"><thead><tr><th>Sensor type</th><th>Online</th></tr></thead><tbody>${sn.map(([n,t,o])=>`<tr><td>${n}</td><td style="color:${o<t?'#ddb84a':'#57c26a'}">${o} / ${t}${o<t?' · low battery':''}</td></tr>`).join('')}</tbody></table>`}
+function staffTasks(u){const s=live.s,P=pMap(),T=[];
+  s.beds[u].forEach((b,i)=>{const p=P.get(b.pid);if(!p)return;const fn=p.name.split(' ')[0];
+    if(s.t<p.alertUntil)T.push({due:0,txt:`Check ${fn}, bed ${i+1}: SpO2 ${p.vit.spo2}% (wearable alert)`,c:'crit'});
+    const tk=AG.tasks.get(p.id);if(tk&&tk.phase==='review')T.push({due:1,txt:`Sign ${fn}'s discharge, bed ${i+1} (AI draft ready)`,c:'ai',pid:p.id});
+    if(p.blocked)T.push({due:5,txt:`${fn}, bed ${i+1}, waiting for a bed in ${UNAME[STAGE_UNIT[p.route[p.ri+1]]]}`,c:'warn'});
+    T.push({due:Math.round(240-((s.t+p.id*53)%240)),txt:`Medicines for ${fn}, bed ${i+1}`,c:''});
+    if(u==='icu'||u==='step')T.push({due:Math.round(60-((s.t+p.id*17)%60)),txt:`Observation round, bed ${i+1}`,c:''})});
+  return T.sort((a,b)=>a.due-b.due)}
+function renderStaff(){const s=live.s,P=pMap(),u=SUNIT;
+  const pts=s.beds[u].map((b,i)=>{const p=P.get(b.pid);if(!p)return `<div class="pr empty2"><span class="bn2">${i+1}</span><div>${b.status==='broken'?'Out of service':b.status==='clean'?'Being cleaned':'Empty, ready'}</div></div>`;
+    const al=s.t<p.alertUntil,st=al?['Alert','#ef4444']:p.stage==='paper'?['Fit to go home','#2dd4bf']:p.blocked?['Waiting for bed','#f59e0b']:['Stable','#22c55e'];
+    return `<div class="pr"><span class="bn2">${i+1}</span><div><b>${esc(p.name)}</b>, ${p.age}${p.sex}<span>${esc(p.info.proc||p.info.dx)} · day ${Math.max(1,Math.ceil((s.t-p.admit)/1440))}</span></div><div class="vt2">${u==='icu'||u==='step'?`HR ${p.vit.hr} · SpO2 <b style="color:${p.vit.spo2<92?'#f0776f':''}">${p.vit.spo2}%</b>`:''}<i class="tg" style="background:${st[1]}">${st[0]}</i></div></div>`}).join('');
+  const T=staffTasks(u).slice(0,9);
+  document.querySelectorAll('#ub button').forEach(b=>b.classList.toggle('on',b.dataset.unit===u));
+  const html=`<h3>My patients · ${UNAME[u]}</h3>${pts}
+   <h3>Next tasks</h3>${T.map(t=>`<div class="ts ${t.c}"><em>${t.due<=1?'Now':'in '+dur(Math.ceil(t.due/5)*5)}</em><span>${esc(t.txt)}</span>${t.pid?`<button class="btn" data-view-doc="${t.pid}">Open</button>`:''}</div>`).join('')}`;
+  if(html!==renderStaff.sig){renderStaff.sig=html;$('stBody').innerHTML=html}}
+$('side').addEventListener('pointerdown',e=>{const u=e.target.closest('[data-unit]');if(u){SUNIT=u.dataset.unit;renderStaff.sig='';renderStaff();renderTop();focusUnit(SUNIT)}const d=e.target.closest('[data-view-doc]');if(d)openDocs(+d.dataset.viewDoc)});
+
+/* =========================================================
+   11. IoT layer: sensors, room gateways, edge data hub
+   ========================================================= */
+const IOT=new THREE.Group();scene.add(IOT);
+const IOTC=new THREE.MeshBasicMaterial({color:0x2dd4bf,toneMapped:false});
+const IOTP=new THREE.MeshBasicMaterial({color:0x99f6e4,toneMapped:false});
+const GWS={};
+for(const id of ['ot','icu','step','ward','er','rad','lab','dis','atr']){const r=R[id];const x=id==='ward'?43:(r.x0+r.x1)/2,z=id==='ward'?-2:id==='er'?8:id==='atr'?17:(r.z0+r.z1)/2;
+  const p=new THREE.Vector3(x,FY+3.7,z);const m=mesh(G('oct',()=>new THREE.OctahedronGeometry(.42)),IOTC,x,p.y,z,IOT,false);
+  const ring=new THREE.Mesh(G('gr',()=>{const g=new THREE.RingGeometry(.5,.66,32);g.rotateX(-Math.PI/2);return g}),new THREE.MeshBasicMaterial({color:0x2dd4bf,transparent:true,opacity:0,toneMapped:false,depthWrite:false,side:THREE.DoubleSide}));ring.position.copy(p);IOT.add(ring);
+  GWS[id]={p,m,ring,pulse:0}}
+const HUB=new THREE.Vector3(-2.6,FY+2.7,-5.6);
+const SENS=[];
+for(const u of UNITS)BEDV[u].forEach((v,i)=>{const p=u==='ot'?v.g.position.clone().add(new THREE.Vector3(0,3.3,-2.8)):v.g.localToWorld(new THREE.Vector3(0,1.66,-1.42));mesh(SPH(.1,8,6),IOTC,p.x,p.y,p.z,IOT,false);SENS.push({p,room:u})});
+live.s.machines.forEach((m,i)=>{const p=MV[i].g.position.clone().add(new THREE.Vector3(0,3,0));mesh(SPH(.12,8,6),IOTC,p.x,p.y,p.z,IOT,false);SENS.push({p,room:m.room})});
+for(const[x,z,room]of [[-36,-12,'ot'],[-9,-12,'icu'],[20,-12,'step'],[-37,-7,'er'],[-15,-7,'rad'],[5,-7,'lab'],[24,-7,'dis'],[34,0,'ward'],[-26,18,'atr'],[4,27,'atr'],[-37,34,'er']]){const p=new THREE.Vector3(x,FY+2.5,z);mesh(BOX(.5,.14,.5),IOTC,x,p.y,z,IOT,false);SENS.push({p,room})}
+for(const f of live.s.staff){const v=STV[f.id];v.badge=mesh(SPH(.09,8,6),IOTC,0,1.5,.27,v.g,false)}
+const PK=[];for(let i=0;i<90;i++){const m=new THREE.Mesh(SPH(.14,8,6),IOTP);m.visible=false;IOT.add(m);PK.push({m,on:false})}
+function shoot(a,b,d,arc,gw){const k=PK.find(x=>!x.on);if(!k)return;Object.assign(k,{on:true,a:a.clone(),b:b.clone(),t:0,d,arc,gw});k.m.visible=true}
+let pkAcc=0,hubAcc=0;
+function iotTick(dt){
+  if(!IOT.visible)return;const s=live.s;
+  pkAcc+=dt*11;while(pkAcc>=1){pkAcc--;const r=Math.random();let a=null,room=null;
+    if(r<.45){const x=SENS[Math.floor(Math.random()*SENS.length)];a=x.p;room=x.room}
+    else if(r<.8){const st=s.staff.filter(f=>f.active);const f=st[Math.floor(Math.random()*st.length)];const v=STV[f.id];if(v&&v.g.visible){a=v.g.position.clone();a.y=FY+1.5;room=f.dept}}
+    else{const mp=s.patients.filter(p=>p.unit==='step'||p.unit==='icu');const p=mp[Math.floor(Math.random()*mp.length)];if(p){a=BEDV[p.unit][p.bed].g.position.clone();a.y=FY+1;room=p.unit}}
+    if(a&&GWS[room])shoot(a,GWS[room].p,.7+Math.random()*.4,.4,room)}
+  hubAcc+=dt*3.5;while(hubAcc>=1){hubAcc--;const ids=Object.keys(GWS),id=ids[Math.floor(Math.random()*ids.length)];shoot(GWS[id].p,HUB,1.3+Math.random()*.5,5,null)}
+  for(const k of PK){if(!k.on)continue;k.t+=dt/k.d;if(k.t>=1){k.on=false;k.m.visible=false;if(k.gw)GWS[k.gw].pulse=1;continue}k.m.position.lerpVectors(k.a,k.b,k.t);k.m.position.y+=Math.sin(k.t*Math.PI)*k.arc}
+  for(const id in GWS){const g=GWS[id];g.m.rotation.y+=dt*1.2;if(g.pulse>0){g.pulse-=dt*1.8;const sc=1+(1-g.pulse)*2.4;g.ring.scale.set(sc,1,sc);g.ring.material.opacity=Math.max(0,g.pulse)*.85}}
+}
+function setIot(on){IOT.visible=on;for(const v of STV)if(v&&v.badge)v.badge.visible=on;$('iotBtn').textContent='IoT layer: '+(on?'on':'off');$('iotpill').classList.toggle('off',!on)}
+$('iotBtn').onclick=()=>setIot(!IOT.visible);$('iotpill').onclick=()=>setIot(!IOT.visible);
+function iotPill(){const sn=sensors(),all=sn.reduce((a,x)=>a+x[1],0),on=sn.reduce((a,x)=>a+x[2],0);
+  $('iotTxt').innerHTML=`<b>Live IoT feed</b> · ${on} of ${all} sensors online · ${(all*7.4+Math.random()*40|0).toLocaleString('en-IN')} msgs/min · updated ${(Math.random()*.4+.1).toFixed(1)} s ago`}
+function aiStrip(){const el=$('aiNow');
+  if(AI&&VIEW==='eis'){$('aistrip').classList.remove('off');const fa=avgOf(AG.fitHome.slice(-8));el.textContent=`Today: ${Math.round(FREED)} bed-hours freed · discharge time ${fa!=null?dur(fa):'n/a'} vs 4.5 h manual · ${AG.st.transfers} faster transfers`;return}
+  if(AI&&VIEW==='dss'){$('aistrip').classList.remove('off');const P=pMap(),rv=[...AG.tasks.values()].filter(t=>P.has(t.pid));const by={};for(const t of rv){const u=P.get(t.pid).unit;by[u]=(by[u]||0)+1}const k=Object.keys(by);el.textContent=k.length?`Discharge paperwork in progress: ${k.map(u=>by[u]+' in '+UNAME[u]).join(', ')} · ${AG.st.transfers} transfers recommended this shift`:`Watching all units · ${AG.st.transfers} transfers recommended this shift`;return}
+  if(!AI){$('aistrip').classList.add('off');el.textContent='paused · discharges back on manual paperwork (4 to 6 h)';return}$('aistrip').classList.remove('off');
+  const P=pMap(),ts=[...AG.tasks.values()].filter(t=>P.has(t.pid)),dr=ts.find(t=>t.phase==='drafting'),rv=ts.filter(t=>t.phase==='review').length,now=Date.now();
+  let txt=dr?`Drafting discharge pack for ${P.get(dr.pid).name} · ${Math.min(99,Math.round((now-dr.start)/dr.draft*100))}%`:rv?`${rv} discharge draft${rv>1?'s':''} waiting for doctor sign-off`:AG.recent[0]?AG.recent[0].txt:'Watching beds, vitals and queues';
+  el.textContent=txt.length>110?txt.slice(0,108)+'…':txt}
+
+raise('warning','CT scanner out of service',`Fault reported automatically at ${hm(new Date(Date.now()-25*60000))}. Expected back at ${hm(atSim(live.s.machines[1].until))}.`,'m1',120000,['dss','tps']);
+agentAct('route','CT scanner down: service ticket SR-4100 raised with vendor; queued scans rerouted to MRI and X-ray.');
+agentAct('plan','Morning bed huddle prepared: 3 patients fit for discharge, 2 ICU patients close to step-down.');
+let last=performance.now(),acc=0,uiT=0,fcT=0,tipT=0,stT=0,eisT=0;
+function loop(now){
+  const dt=Math.min(.25,(now-last)/1000);last=now;const t=now/1000;
+  acc+=dt*SIM_RATE;while(acc>=.25){live.step(.25);acc-=.25}
+  recordEvents();handleEvents();agentTick(Date.now());
+  sync(t);moveStaff(dt,t);iotTick(dt);
+  if(FLY){const k=Math.min(1,(now-FLY.s)/1300),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;cam.position.lerpVectors(FLY.p0,FLY.p1,e);ctr.target.lerpVectors(FLY.t0,FLY.t1,e);if(k>=1)FLY=null}
+  ctr.update();renderer.render(scene,cam);overlays(t);
+  if(now-uiT>500){uiT=now;clock();renderTop();renderAgent();labelText();pumpAlerts();aiStrip();iotPill();if(VIEW!=='staff'||now-stT>2000){stT=now;renderView()}if($('log').offsetParent)renderLog()}
+  if(VIEW==='eis'&&now-eisT>10000){eisT=now;drawEIS()}
+  if(now-fcT>15000){fcT=now;runForecast()}
+  if(now-tipT>120){tipT=now;if(hover){const h=hit(),th=h&&tipHtml(h);if(th){tip.innerHTML=th;tip.style.display='block';tip.style.left=Math.min(hover.x+16,stage.clientWidth-280)+'px';tip.style.top=Math.min(hover.y+16,stage.clientHeight-180)+'px'}else tip.style.display='none'}}
+  requestAnimationFrame(loop);
+}
+agentTick(Date.now());{let n=0;const P=pMap();for(const tk of AG.tasks.values()){if(n>=2)break;n++;const p=P.get(tk.pid);tk.phase='review';tk.docs=makeDocs(p);tk.reviewStart=Date.now()-n*40000;tk.signAt=Date.now()+15000+n*20000}}
+clock();setView('eis');renderAlerts();renderRecent();runForecast();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
